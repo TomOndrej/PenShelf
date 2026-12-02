@@ -103,6 +103,16 @@ public sealed partial class BookItemViewModel : ObservableObject
     };
 
     public bool HasPenBadge => PenBadgeText is not null;
+
+    /// <summary>Label of the row for filtering; null while no pen is matched.</summary>
+    public BadgeKind? Badge => _uploadTarget.Check(Book) switch
+    {
+        UploadAvailability.Ready => BadgeKind.NotOnPen,
+        UploadAvailability.OlderOnPen => BadgeKind.OlderOnPen,
+        UploadAvailability.AlreadyOnPen => BadgeKind.OnPen,
+        UploadAvailability.Queued => BadgeKind.Queued,
+        _ => null,
+    };
     public bool IsMissing => _uploadTarget.Check(Book) == UploadAvailability.Ready;
     public bool IsOlderOnPen => _uploadTarget.Check(Book) == UploadAvailability.OlderOnPen;
     public bool IsOnPen => _uploadTarget.Check(Book) == UploadAvailability.AlreadyOnPen;

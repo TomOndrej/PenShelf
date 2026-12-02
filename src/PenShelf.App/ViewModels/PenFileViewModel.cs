@@ -30,6 +30,7 @@ public sealed partial class PenFileViewModel : ObservableObject
             SizeFormat.Rounded(file.Size, CultureInfo.CurrentCulture), file.LastWriteTime.LocalDateTime);
         Title = file.Name;
         Details = _sizeAndDate;
+        SearchKey = SearchText.Normalize(file.Name);
         StatusText = Loc.Get("MatchPending");
     }
 
@@ -47,6 +48,12 @@ public sealed partial class PenFileViewModel : ObservableObject
     [ObservableProperty] public partial bool IsDuplicate { get; private set; }
 
     public MatchKind? Kind { get; private set; }
+
+    /// <summary>Normalized file name, plus the paired books' titles and numbers once matched.</summary>
+    public string SearchKey { get; private set; }
+
+    /// <summary>Label of the row for filtering; null until the file is matched.</summary>
+    public BadgeKind? Badge { get; private set; }
 
     public Bitmap? Cover
     {
@@ -93,6 +100,15 @@ public sealed partial class PenFileViewModel : ObservableObject
             _ => File.Name,
         };
         Details = Title == File.Name ? _sizeAndDate : $"{File.Name} · {_sizeAndDate}";
+
+        SearchKey = SearchText.Normalize(string.Join(' ',
+            new[] { File.Name }.Concat(books.SelectMany(b => new[] { b.Title, b.Number }))));
+        Badge = match.Duplicate ? BadgeKind.Duplicate : match.Kind switch
+        {
+            MatchKind.Current => BadgeKind.Current,
+            MatchKind.Older => BadgeKind.Older,
+            _ => BadgeKind.Unknown,
+        };
 
         IsPending = false;
         IsDuplicate = match.Duplicate;

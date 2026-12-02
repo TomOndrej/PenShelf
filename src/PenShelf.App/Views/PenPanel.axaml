@@ -3,6 +3,7 @@
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:pen="using:PenShelf.Core.Pen"
              xmlns:loc="using:PenShelf.App.Localization"
+             xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.PenPanel"
              x:DataType="vm:PenViewModel">
   <DockPanel Margin="8,16,16,8">
@@ -28,6 +29,14 @@
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Spacing="4" IsVisible="{Binding IsLoaded}">
       <ProgressBar Value="{Binding UsedPercent}" Minimum="0" Maximum="100" Height="6" />
       <TextBlock Text="{Binding CapacityText}" Opacity="0.7" FontSize="12" />
+    </StackPanel>
+
+    <!-- Search and label filter of the pen content -->
+    <StackPanel DockPanel.Dock="Top" IsVisible="{Binding IsLoaded}">
+      <TextBox Margin="0,0,0,8" Text="{Binding SearchQuery}" PlaceholderText="{loc:Tr PenSearchPlaceholder}" />
+      <Panel IsVisible="{Binding HasChips}">
+        <views:FilterChipBar DataContext="{Binding Chips}" />
+      </Panel>
     </StackPanel>
 
     <!-- Status line -->
@@ -70,6 +79,9 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+
+      <TextBlock Text="{loc:Tr NoResults}" IsVisible="{Binding HasNoResults}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
 
       <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}"
                  TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" Opacity="0.6"

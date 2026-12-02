@@ -5,7 +5,7 @@ using System.Text;
 using PenShelf.App.Services;
 using PenShelf.Core.Pen;
 
-namespace PenShelf.App.Tests.Fakes;
+namespace PenShelf.App.UiTests.Fakes;
 
 /// <summary>Serves the test catalog, covers and book files; anything else is 404. No real network is used.</summary>
 public sealed class FakeServer(TestCatalog catalog) : HttpMessageHandler

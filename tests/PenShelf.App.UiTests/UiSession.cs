@@ -7,12 +7,12 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PenShelf.App.Localization;
-using PenShelf.App.Tests.Fakes;
+using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using PenShelf.Core;
 
-namespace PenShelf.App.Tests;
+namespace PenShelf.App.UiTests;
 
 /// <summary>
 /// The real main window on fake network, disk and drives, plus helpers that click and read it like a user would.
@@ -85,6 +85,51 @@ public sealed class UiSession : IAsyncDisposable
         Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible);
 
     public TextBox SearchBox => Single<CatalogPanel>().GetVisualDescendants().OfType<TextBox>().First();
+    public TextBox PenSearchBox => Single<PenPanel>().GetVisualDescendants().OfType<TextBox>().First();
+
+    /// <summary>Visible filter labels of a panel (CatalogPanel or PenPanel), by their text.</summary>
+    public IReadOnlyList<string> Chips<TPanel>() where TPanel : Visual =>
+        ChipButtons<TPanel>().Select(c => ((FilterChipViewModel)c.DataContext!).Text).ToList();
+
+    private IEnumerable<ToggleButton> ChipButtons<TPanel>() where TPanel : Visual =>
+        Single<TPanel>().GetVisualDescendants().OfType<ToggleButton>()
+            .Where(b => b.Classes.Contains("chip") && b.IsEffectivelyVisible);
+
+    /// <summary>Clicks the visible filter label whose text starts with the given label (the count follows).</summary>
+    public void ClickChip<TPanel>(string label) where TPanel : Visual =>
+        Click(ChipButtons<TPanel>().Single(c =>
+            ((FilterChipViewModel)c.DataContext!).Text.TrimStart('✓', ' ').StartsWith(label + " ", StringComparison.Ordinal)));
+
+    /// <summary>Replaces the text of a search box the way a user would: click, select all, type.</summary>
+    public void ReplaceText(TextBox box, string text)
+    {
+        Click(box);
+        Window.KeyPress(Key.A, RawInputModifiers.Control, PhysicalKey.A, null);
+        Window.KeyRelease(Key.A, RawInputModifiers.Control, PhysicalKey.A, null);
+        Dispatcher.UIThread.RunJobs();
+        if (text.Length > 0) Type(text);
+        else PressKey(Key.Delete, PhysicalKey.Delete);
+    }
+
+    /// <summary>Selects a pen in the picker of the pen panel (shown with two or more pens).</summary>
+    public async Task SelectPenAsync(FakePen pen)
+    {
+        var picker = Single<PenPanel>().GetVisualDescendants().OfType<ComboBox>().Single();
+        await WaitUntil(() => picker.IsEffectivelyVisible, "pen picker shown");
+        Click(picker);
+        await WaitUntil(() => picker.IsDropDownOpen, "pen picker open");
+        Click(Visible<ComboBoxItem>().Single(i => i.DataContext is Core.Pen.PenDrive d && d.Root == pen.Root));
+    }
+
+    public IReadOnlyList<string> CatalogTitles() =>
+        CatalogRows().Select(r => ((BookItemViewModel)r.DataContext!).Title).ToList();
+
+    public IReadOnlyList<string> PenFileNames() =>
+        PenRows().Select(r => ((PenFileViewModel)r.DataContext!).File.Name).ToList();
+
+    /// <summary>Whether a visible text element inside the panel shows exactly this text.</summary>
+    public bool PanelShowsText<TPanel>(string text) where TPanel : Visual =>
+        Single<TPanel>().GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
 
     public ListBox CatalogList => Single<CatalogPanel>().GetVisualDescendants().OfType<ListBox>().First();
     public ListBox PenList => Single<PenPanel>().GetVisualDescendants().OfType<ListBox>().First();

@@ -11,10 +11,40 @@
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Foreground" Value="White" />
   </Style>
-  <Style Selector="Border.badge.current"><Setter Property="Background" Value="#2E7D32" /></Style>
-  <Style Selector="Border.badge.older"><Setter Property="Background" Value="#E65100" /></Style>
-  <Style Selector="Border.badge.unknown"><Setter Property="Background" Value="#757575" /></Style>
-  <Style Selector="Border.badge.duplicate"><Setter Property="Background" Value="#C62828" /></Style>
-  <Style Selector="Border.badge.missing"><Setter Property="Background" Value="#1565C0" /></Style>
-  <Style Selector="Border.badge.queued"><Setter Property="Background" Value="#757575" /></Style>
+
+  <!-- Filter label above a list: looks like the row badges, muted until selected. -->
+  <Style Selector="ToggleButton.chip">
+    <Setter Property="Margin" Value="0,0,6,6" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="#80808080" />
+    <Setter Property="Opacity" Value="0.55" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToggleButton.chip TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="ToggleButton.chip:pointerover">
+    <Setter Property="Opacity" Value="0.8" />
+  </Style>
+  <Style Selector="ToggleButton.chip:checked">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- Colors per state, shared by badges and filter labels (Border.Background is the property both types use). -->
+  <Style Selector="Border.badge.current, ToggleButton.chip.current"><Setter Property="Border.Background" Value="#2E7D32" /></Style>
+  <Style Selector="Border.badge.older, ToggleButton.chip.older"><Setter Property="Border.Background" Value="#E65100" /></Style>
+  <Style Selector="Border.badge.unknown, ToggleButton.chip.unknown"><Setter Property="Border.Background" Value="#757575" /></Style>
+  <Style Selector="Border.badge.duplicate, ToggleButton.chip.duplicate"><Setter Property="Border.Background" Value="#C62828" /></Style>
+  <Style Selector="Border.badge.missing, ToggleButton.chip.missing"><Setter Property="Border.Background" Value="#1565C0" /></Style>
+  <Style Selector="Border.badge.queued, ToggleButton.chip.queued"><Setter Property="Border.Background" Value="#757575" /></Style>
 </Styles>

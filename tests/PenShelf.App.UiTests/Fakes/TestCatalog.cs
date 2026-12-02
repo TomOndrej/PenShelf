@@ -6,7 +6,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using PenShelf.Core.Catalog;
 
-namespace PenShelf.App.Tests.Fakes;
+namespace PenShelf.App.UiTests.Fakes;
 
 /// <summary>A small catalog whose book files are a few kB of deterministic bytes, so uploads take milliseconds.</summary>
 public sealed class TestCatalog
