@@ -259,18 +259,21 @@ public sealed class TransferTests : IDisposable
         public Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct) => get(file, ct);
     }
 
-    private sealed class FakeWriter(Func<BookFile, CancellationToken, Task<WriteOutcome>> write) : IPenFileWriter
+    private sealed class FakeWriter(Func<string, CancellationToken, Task<WriteOutcome>> write) : IPenFileWriter
     {
         public List<string> Written { get; } = [];
 
-        public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
+        public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName,
             IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
         {
-            var r = await write(file, ct);
-            lock (Written) Written.Add(file.FileName);
+            var r = await write(fileName, ct);
+            lock (Written) Written.Add(fileName);
             onVerifying?.Invoke();
             return r;
         }
+
+        public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     private static Book BookOf(string id) => new()
@@ -302,7 +305,7 @@ public sealed class TransferTests : IDisposable
         });
         await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
         var states = new List<TransferState>();
-        queue.JobChanged += (_, j) => { if (j.Book.Id == "a") lock (states) if (states.Count == 0 || states[^1] != j.State) states.Add(j.State); };
+        queue.JobChanged += (_, j) => { if (j.Book?.Id == "a") lock (states) if (states.Count == 0 || states[^1] != j.State) states.Add(j.State); };
 
         var a = queue.Enqueue(BookOf("a"), PenE)!;
         var b = queue.Enqueue(BookOf("b"), PenE)!;
@@ -320,7 +323,7 @@ public sealed class TransferTests : IDisposable
         var gate = new TaskCompletionSource();
         var writer = new FakeWriter(async (f, ct) =>
         {
-            if (f.FileName == "a.bnl") await gate.Task.WaitAsync(ct);
+            if (f == "a.bnl") await gate.Task.WaitAsync(ct);
             return WriteOutcome.Written;
         });
         await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
 using PenShelf.Core;
+using PenShelf.Core.Backups;
 using PenShelf.Core.Images;
 using PenShelf.Core.Matching;
 using PenShelf.Core.Pen;
@@ -19,12 +20,15 @@ public enum PenPanelState
     Error,
 }
 
-public sealed partial class PenViewModel : ObservableObject, IUploadTarget
+public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPenFileActions
 {
     private readonly PenWatcher _watcher;
     private readonly CatalogViewModel _catalog;
     private readonly CoverCache _covers;
     private readonly TransferQueue _transfers;
+    private readonly BackupStore _backups;
+    private readonly OverlayHost _overlay;
+    private BackupsViewModel? _backupsPanel;
     private readonly IPrefixReader _prefixReader = new FilePrefixReader();
     private int _loadVersion;
     private PenContent? _content;
@@ -32,6 +36,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     private CancellationTokenSource? _matchCts;
     private HashSet<string> _currentBookIds = new(StringComparer.Ordinal);
     private HashSet<string> _olderBookIds = new(StringComparer.Ordinal);
+    /// <summary>Older files an update of the book replaces (see <see cref="PenCatalogMatcher.ReplaceableOlderFiles"/>).</summary>
+    private IReadOnlyDictionary<string, IReadOnlyList<PenFile>> _replaceable =
+        new Dictionary<string, IReadOnlyList<PenFile>>();
     private List<PenFileViewModel> _allFiles = [];
     private string _status = "";
 
@@ -41,12 +48,15 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     /// </summary>
     private string? _matchedRoot;
 
-    public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers, TransferQueue transfers)
+    public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers, TransferQueue transfers,
+        BackupStore backups, OverlayHost overlay)
     {
         _watcher = watcher;
         _catalog = catalog;
         _covers = covers;
         _transfers = transfers;
+        _backups = backups;
+        _overlay = overlay;
         Chips.SelectionChanged += (_, _) => ApplyFilter();
         _watcher.PensChanged += (_, pens) => Dispatcher.UIThread.Post(() => HandlePensChanged(pens));
         _catalog.CatalogChanged += (_, _) => StartMatching();
@@ -72,10 +82,54 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         return _olderBookIds.Contains(book.Id) ? UploadAvailability.OlderOnPen : UploadAvailability.Ready;
     }
 
+    public bool ReplacesOlder(Core.Catalog.Book book) =>
+        Check(book) == UploadAvailability.OlderOnPen && _replaceable.ContainsKey(book.Id);
+
+    /// <summary>Uploads the book; when an older version is on the pen, it is replaced (backed up, then removed).</summary>
     public void Upload(Core.Catalog.Book book)
     {
-        if (Check(book) is UploadAvailability.Ready or UploadAvailability.OlderOnPen && SelectedPen is { } pen)
-            _transfers.Enqueue(book, pen);
+        var availability = Check(book);
+        if (availability is not (UploadAvailability.Ready or UploadAvailability.OlderOnPen) || SelectedPen is not { } pen)
+            return;
+        var replaces = availability == UploadAvailability.OlderOnPen && _replaceable.TryGetValue(book.Id, out var old)
+            ? old.Select(f => new PenFileRef(f.Name, book.Title)).ToList()
+            : null;
+        _transfers.Enqueue(book, pen, replaces);
+    }
+
+    /// <summary>A pen is selected, so a backup can be written to it.</summary>
+    public bool CanRestore => SelectedPen is not null;
+
+    public void Restore(BackupEntry backup)
+    {
+        if (SelectedPen is { } pen) _transfers.EnqueueRestore(pen, backup);
+    }
+
+    [RelayCommand]
+    private void ShowBackups()
+    {
+        _backups.Prune();
+        _overlay.ShowPanel(_backupsPanel ??= new BackupsViewModel(_backups, this, _overlay));
+    }
+
+    bool IPenFileActions.CanDelete(PenFileViewModel row) =>
+        SelectedPen is { } pen && State == PenPanelState.Loaded && !_transfers.IsFilePending(row.File.Name, pen.Root);
+
+    async Task IPenFileActions.DeleteAsync(PenFileViewModel row)
+    {
+        if (SelectedPen is not { } pen) return;
+        var text = Loc.Format("DeleteConfirmText", row.Title, row.File.Name);
+        if (!await _overlay.ConfirmAsync(Loc.Get("DeleteConfirmTitle"), text, Loc.Get("DeleteButton"))) return;
+        if (SelectedPen?.Root != pen.Root) return; // the pen was switched or unplugged while the dialog was open
+        _transfers.EnqueueDelete(pen, new PenFileRef(row.File.Name, row.Title), row.File.Size);
+    }
+
+    bool IPenFileActions.CanUpdate(PenFileViewModel row) =>
+        row.OlderBook is { } book && Check(book) == UploadAvailability.OlderOnPen;
+
+    void IPenFileActions.Update(PenFileViewModel row)
+    {
+        if (row.OlderBook is { } book) Upload(book);
     }
 
     private void ForgetMatches()
@@ -83,22 +137,29 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         _matchedRoot = null;
         _currentBookIds = new(StringComparer.Ordinal);
         _olderBookIds = new(StringComparer.Ordinal);
+        _replaceable = new Dictionary<string, IReadOnlyList<PenFile>>();
     }
 
-    private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    private void RaiseChanged()
+    {
+        Changed?.Invoke(this, EventArgs.Empty);
+        foreach (var row in _allFiles) row.RefreshActions();
+    }
 
     private void HandleJobChanged(TransferJob job)
     {
-        var onShownPen = job.State == TransferState.Done && SelectedPen?.Root == job.Pen.Root;
+        var shownPen = SelectedPen?.Root == job.Pen.Root;
         // The writer verified the file, so the book is on the pen now; no need to wait for the rematch.
-        if (onShownPen && _matchedRoot == job.Pen.Root)
+        if (shownPen && job is { State: TransferState.Done, Book: { } book } && _matchedRoot == job.Pen.Root)
         {
-            _currentBookIds.Add(job.Book.Id);
-            _olderBookIds.Remove(job.Book.Id);
+            _currentBookIds.Add(book.Id);
+            _olderBookIds.Remove(book.Id);
         }
         RaiseChanged();
-        // Show the new file (and its match) once a book has been written to the pen being displayed.
-        if (onShownPen && !job.AlreadyPresent) _ = LoadAsync(SelectedPen!);
+        // Show the new content (and its match) once files were written to or removed from the displayed pen;
+        // a failed update may have removed and restored files as well.
+        var penChanged = job.State == TransferState.Done && !job.AlreadyPresent || job.Backups.Count > 0;
+        if (shownPen && job.IsFinished && penChanged) _ = LoadAsync(SelectedPen!);
     }
 
     partial void OnStateChanged(PenPanelState value)
@@ -112,7 +173,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     public partial IReadOnlyList<PenDrive> Pens { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PenTitle))]
+    [NotifyPropertyChangedFor(nameof(PenTitle), nameof(CanRestore))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial PenDrive? SelectedPen { get; set; }
 
@@ -229,7 +290,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
 
             _content = content;
             var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
-            _allFiles = content.Files.OrderBy(f => f.Name, comparer).Select(f => new PenFileViewModel(f, _covers)).ToList();
+            _allFiles = content.Files.OrderBy(f => f.Name, comparer).Select(f => new PenFileViewModel(f, _covers, this)).ToList();
 
             var culture = CultureInfo.CurrentCulture;
             CapacityText = Loc.Format("PenFreeSpace",
@@ -286,6 +347,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
             _olderBookIds = matches.Where(m => m.Kind == MatchKind.Older)
                 .SelectMany(m => m.Books).Select(b => b.Id)
                 .Where(id => !_currentBookIds.Contains(id)).ToHashSet(StringComparer.Ordinal);
+            _replaceable = PenCatalogMatcher.ReplaceableOlderFiles(matches);
             _matchedRoot = pen.Root;
             RaiseChanged();
 

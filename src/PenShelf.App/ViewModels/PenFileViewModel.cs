@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
 using PenShelf.Core;
 using PenShelf.Core.Catalog;
@@ -10,22 +11,33 @@ using PenShelf.Core.Pen;
 
 namespace PenShelf.App.ViewModels;
 
+/// <summary>What a pen row's context menu does; implemented by the pen panel.</summary>
+public interface IPenFileActions
+{
+    bool CanDelete(PenFileViewModel row);
+    Task DeleteAsync(PenFileViewModel row);
+    bool CanUpdate(PenFileViewModel row);
+    void Update(PenFileViewModel row);
+}
+
 public sealed partial class PenFileViewModel : ObservableObject
 {
     private static readonly StringComparer CzechTitles =
         StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
 
     private readonly CoverCache _covers;
+    private readonly IPenFileActions? _actions;
     private readonly string _sizeAndDate;
     private string? _coverUrl;
     private Bitmap? _cover;
     private bool _coverRequested;
     private bool _largeLoading;
 
-    public PenFileViewModel(PenFile file, CoverCache covers)
+    public PenFileViewModel(PenFile file, CoverCache covers, IPenFileActions? actions = null)
     {
         File = file;
         _covers = covers;
+        _actions = actions;
         _sizeAndDate = string.Format(CultureInfo.CurrentCulture, "{0} · {1:d}",
             SizeFormat.Rounded(file.Size, CultureInfo.CurrentCulture), file.LastWriteTime.LocalDateTime);
         Title = file.Name;
@@ -48,6 +60,32 @@ public sealed partial class PenFileViewModel : ObservableObject
     [ObservableProperty] public partial bool IsDuplicate { get; private set; }
 
     public MatchKind? Kind { get; private set; }
+
+    /// <summary>
+    /// The catalog book this file is an older version of (the first of several entries with the same files);
+    /// null when not older or ambiguous.
+    /// </summary>
+    public Book? OlderBook { get; private set; }
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private Task DeleteAsync() => _actions?.DeleteAsync(this) ?? Task.CompletedTask;
+
+    private bool CanDelete() => _actions?.CanDelete(this) == true;
+
+    [RelayCommand(CanExecute = nameof(CanUpdate))]
+    private void Update() => _actions?.Update(this);
+
+    private bool CanUpdate() => _actions?.CanUpdate(this) == true;
+
+    /// <summary>The update item is only offered for an unambiguous older version.</summary>
+    public bool HasUpdate => OlderBook is not null;
+
+    /// <summary>Called by the pen panel when the queue or the pen changed.</summary>
+    public void RefreshActions()
+    {
+        DeleteCommand.NotifyCanExecuteChanged();
+        UpdateCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>Normalized file name, plus the paired books' titles and numbers once matched.</summary>
     public string SearchKey { get; private set; }
@@ -91,10 +129,14 @@ public sealed partial class PenFileViewModel : ObservableObject
     {
         Kind = match.Kind;
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
+        OlderBook = match.Kind == MatchKind.Older && PenCatalogMatcher.IsSingleContent(books) ? books[0] : null;
+        OnPropertyChanged(nameof(HasUpdate));
 
         Title = match.Kind switch
         {
             MatchKind.Current when books.Count > 1 => Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
+            MatchKind.Older when books.Count > 1 && OlderBook is not null =>
+                Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
             MatchKind.Current or MatchKind.Older when books.Count == 1 => books[0].Title,
             MatchKind.Older => Loc.Format("MatchMaybe", string.Join(" / ", books.Select(b => b.Title))),
             _ => File.Name,

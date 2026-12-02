@@ -24,7 +24,7 @@ public sealed class UiSession : IAsyncDisposable
     private readonly string _root;
     private readonly string _testName;
 
-    private UiSession(string testName, string language, double width)
+    private UiSession(string testName, string language, double width, TimeProvider? time)
     {
         _testName = testName;
         Loc.ApplyCulture(["--lang", language]);
@@ -38,6 +38,7 @@ public sealed class UiSession : IAsyncDisposable
                 new Uri(TestCatalog.Url), PenPollInterval: TimeSpan.FromHours(1))
             {
                 UrlLauncher = Launcher,
+                Time = time ?? TimeProvider.System,
             },
             () => Window);
         Window = new MainWindow { DataContext = Host.MainViewModel, Width = width, Height = 720 };
@@ -51,9 +52,10 @@ public sealed class UiSession : IAsyncDisposable
     public MainWindow Window { get; }
 
     /// <summary>Opens the window and waits until the catalog is shown.</summary>
-    public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100)
+    public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100,
+        TimeProvider? time = null)
     {
-        var session = new UiSession(testName, language, width);
+        var session = new UiSession(testName, language, width, time);
         session.Window.Show();
         await session.Host.StartAsync();
         await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
@@ -162,6 +164,38 @@ public sealed class UiSession : IAsyncDisposable
     public bool ShowsTextStartingWith(string prefix) =>
         Window.GetVisualDescendants().OfType<TextBlock>()
             .Any(t => t.IsEffectivelyVisible && t.Text?.StartsWith(prefix, StringComparison.Ordinal) == true);
+
+    // ---- dialogs and the bottom bar ----
+
+    /// <summary>The open confirmation dialog, or null.</summary>
+    public ConfirmDialog? Dialog => Visible<ConfirmDialog>().SingleOrDefault(d => d.DataContext is not null);
+
+    public void ConfirmDialog(bool confirm) =>
+        Click(Dialog!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == (confirm ? "ConfirmButton" : "CancelButton")));
+
+    public BackupsView? BackupsPanel => Visible<BackupsView>().SingleOrDefault();
+
+    /// <summary>Opens the backup list from the pen panel's header button.</summary>
+    public async Task<BackupsView> OpenBackupsAsync()
+    {
+        Click(Single<PenPanel>().GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BackupsButton"));
+        await WaitUntil(() => BackupsPanel is not null, "backups panel open");
+        return BackupsPanel!;
+    }
+
+    public IReadOnlyList<ListBoxItem> BackupRows() =>
+        BackupsPanel is { } panel
+            ? panel.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsEffectivelyVisible).ToList()
+            : [];
+
+    /// <summary>A visible button by its text, within a control (or the whole window).</summary>
+    public Button ButtonWithText(string text, Visual? within = null) =>
+        (within ?? Window).GetVisualDescendants().OfType<Button>()
+            .Single(b => b.IsEffectivelyVisible && b.Content as string == text);
+
+    public bool HasButton(string text, Visual? within = null) =>
+        (within ?? Window).GetVisualDescendants().OfType<Button>()
+            .Any(b => b.IsEffectivelyVisible && b.Content as string == text);
 
     // ---- input ----
 

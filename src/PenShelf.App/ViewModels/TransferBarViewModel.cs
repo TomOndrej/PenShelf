@@ -13,6 +13,7 @@ namespace PenShelf.App.ViewModels;
 public sealed partial class TransferBarViewModel : ObservableObject
 {
     private static readonly TimeSpan SuccessMessageTime = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan UndoMessageTime = TimeSpan.FromSeconds(10);
 
     private readonly TransferQueue _queue;
     private readonly ConcurrentQueue<TransferJob> _finished = new();
@@ -31,7 +32,7 @@ public sealed partial class TransferBarViewModel : ObservableObject
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
-            if (!IsError) Message = null;
+            if (!IsError) DismissMessage();
         };
         _queue.JobChanged += (_, job) =>
         {
@@ -62,6 +63,14 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
     [ObservableProperty] public partial bool IsError { get; private set; }
 
+    /// <summary>The finished delete or update the "Undo" button reverts; null when there is nothing to undo.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUndo))]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    public partial TransferJob? UndoJob { get; private set; }
+
+    public bool CanUndo => UndoJob is not null;
+
     public bool HasActive => ActiveTitle is not null;
     public bool HasQueue => QueuedCount > 0;
     public bool HasMessage => Message is not null;
@@ -79,6 +88,23 @@ public sealed partial class TransferBarViewModel : ObservableObject
     {
         Message = null;
         IsError = false;
+        UndoJob = null;
+    }
+
+    /// <summary>
+    /// Reverts a delete (restores the backup) or an update (removes the new version, restores the old one).
+    /// The queue runs the steps in order, and the removed new version gets a backup of its own.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo()
+    {
+        if (UndoJob is not { } job) return;
+        DismissMessage();
+        if (job.Book is { } book)
+            foreach (var file in book.Files)
+                _queue.EnqueueDelete(job.Pen, new PenFileRef(file.FileName, book.Title), file.Size ?? 0);
+        foreach (var backup in job.Backups)
+            _queue.EnqueueRestore(job.Pen, backup);
     }
 
     private void Refresh()
@@ -98,16 +124,20 @@ public sealed partial class TransferBarViewModel : ObservableObject
             return;
         }
 
-        ActiveTitle = job.Book.Title;
+        ActiveTitle = job.Title;
         var percent = job.TotalBytes > 0 ? Math.Min(100, 100.0 * job.PhaseBytes / job.TotalBytes) : 0;
         UpdateSpeed(job);
-        IsIndeterminate = job.State == TransferState.Verifying;
+        IsIndeterminate = job.State is TransferState.Verifying or TransferState.Deleting;
         Percent = percent;
         PhaseText = job.State switch
         {
             TransferState.Downloading => Loc.Format("TransferDownloading", (int)percent) + _speed,
+            TransferState.Copying when job.Kind == TransferKind.Restore =>
+                Loc.Format("TransferRestoring", (int)percent) + _speed,
             TransferState.Copying => Loc.Format("TransferCopying", (int)percent) + _speed,
             TransferState.Verifying => Loc.Get("TransferVerifying"),
+            TransferState.BackingUp => Loc.Format("TransferBackingUp", (int)percent) + _speed,
+            TransferState.Deleting => Loc.Get("TransferDeleting"),
             _ => "",
         };
     }
@@ -130,16 +160,23 @@ public sealed partial class TransferBarViewModel : ObservableObject
 
     private void ShowResult(TransferJob job)
     {
-        var title = job.Book.Title;
+        var title = job.Title;
         IsError = job.State == TransferState.Failed;
-        Message = job.State switch
+        Message = (job.State, job.Kind) switch
         {
-            TransferState.Done when job.AlreadyPresent => Loc.Format("TransferAlreadyPresent", title),
-            TransferState.Done => Loc.Format("TransferDone", title),
-            TransferState.Canceled => Loc.Format("TransferCanceled", title),
+            (TransferState.Done, _) when job.AlreadyPresent => Loc.Format("TransferAlreadyPresent", title),
+            (TransferState.Done, TransferKind.Delete) => Loc.Format("TransferDeleted", title),
+            (TransferState.Done, TransferKind.Restore) => Loc.Format("TransferRestored", title),
+            (TransferState.Done, _) when job.Backups.Count > 0 => Loc.Format("TransferUpdated", title),
+            (TransferState.Done, _) => Loc.Format("TransferDone", title),
+            (TransferState.Canceled, _) => Loc.Format("TransferCanceled", title),
+            (_, TransferKind.Delete) => Loc.Format("TransferDeleteFailed", title, ErrorText(job)),
+            (_, TransferKind.Restore) => Loc.Format("TransferRestoreFailed", title, ErrorText(job)),
             _ => Loc.Format("TransferFailed", title, ErrorText(job)),
         };
+        UndoJob = job.CanUndo ? job : null;
         _hideTimer.Stop();
+        _hideTimer.Interval = CanUndo ? UndoMessageTime : SuccessMessageTime;
         if (!IsError) _hideTimer.Start(); // errors stay until dismissed
     }
 

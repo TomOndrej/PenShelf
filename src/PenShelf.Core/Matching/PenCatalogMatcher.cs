@@ -25,6 +25,31 @@ public static class PenCatalogMatcher
     public const int PrefixSize = 64 * 1024;
     public const int HeadSize = 1024 * 1024;
 
+    /// <summary>
+    /// Older pen files that an update of each book may replace: only files whose candidates are one book, or several
+    /// catalog entries with the very same files (e.g. a book also sold in a bundle with the pen). Really ambiguous
+    /// files ("maybe A / B") are never removed automatically.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<PenFile>> ReplaceableOlderFiles(
+        IEnumerable<PenFileMatch> matches) =>
+        matches.Where(m => m.Kind == MatchKind.Older && IsSingleContent(m.Books))
+            .SelectMany(m => m.Books.Select(b => (b.Id, m.File)))
+            .GroupBy(x => x.Id, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, IReadOnlyList<PenFile> (g) => g.Select(x => x.File).ToList(),
+                StringComparer.Ordinal);
+
+    /// <summary>True for one book, or for several books whose files are identical (so they are one content).</summary>
+    public static bool IsSingleContent(IReadOnlyList<Book> books)
+    {
+        if (books.Count == 1) return true;
+        if (books.Count == 0) return false;
+        var first = ContentKey(books[0]);
+        return first.Length > 0 && books.All(b => ContentKey(b) == first);
+    }
+
+    private static string ContentKey(Book book) =>
+        string.Join('|', book.Files.Select(CatalogIndex.ContentId).Order(StringComparer.Ordinal));
+
     public static async Task<IReadOnlyList<PenFileMatch>> MatchAsync(
         string penRoot, PenContent content, BookCatalog catalog, IPrefixReader reader,
         IProgress<MatchProgress>? progress = null, CancellationToken ct = default)

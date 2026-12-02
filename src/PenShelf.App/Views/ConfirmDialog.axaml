@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.ConfirmDialog"
+             x:DataType="vm:ConfirmDialogViewModel">
+  <Border Classes="dialog" MaxWidth="460">
+    <StackPanel Spacing="12">
+      <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Name="ConfirmButton" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}"
+                Classes="accent" />
+        <Button Name="CancelButton" Content="{loc:Tr CancelButton}" Command="{Binding CancelCommand}"
+                IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

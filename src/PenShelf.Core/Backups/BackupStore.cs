@@ -1,0 +1,220 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using PenShelf.Core.Pen;
+using PenShelf.Core.Transfers;
+
+namespace PenShelf.Core.Backups;
+
+public enum BackupReason
+{
+    /// <summary>The file was deleted from the pen.</summary>
+    Deleted,
+    /// <summary>The file was an older version replaced by an update.</summary>
+    Replaced,
+}
+
+/// <summary>What the backup is shown as; the file name and content come from the pen.</summary>
+public sealed record BackupInfo(string Title, string? PenLabel, BackupReason Reason);
+
+/// <summary>A verified local copy of a file that was removed from a pen.</summary>
+public sealed record BackupEntry(
+    string Id,
+    string FileName,
+    long Size,
+    string Sha256,
+    DateTimeOffset CreatedAt,
+    string? PenLabel,
+    BackupReason Reason,
+    string Title);
+
+/// <summary>
+/// Local copies of pen files taken before they are deleted or replaced. Each copy is verified by SHA-256 before the
+/// caller may remove the original. Copies older than <see cref="Retention"/> are removed automatically.
+/// </summary>
+public sealed class BackupStore
+{
+    public static readonly TimeSpan Retention = TimeSpan.FromDays(30);
+    private const long SpaceReserve = 16 * 1024 * 1024;
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly string _dir;
+    private readonly string _indexFile;
+    private readonly TimeProvider _time;
+    private readonly Func<string, long?> _freeSpace;
+    private readonly Lock _lock = new();
+    private List<BackupEntry>? _entries;
+
+    public BackupStore(AppPaths paths, TimeProvider? time = null, Func<string, long?>? freeSpace = null)
+    {
+        _dir = paths.BackupsDirectory;
+        _indexFile = Path.Combine(_dir, "index.json");
+        _time = time ?? TimeProvider.System;
+        _freeSpace = freeSpace ?? FileHashing.FreeSpace;
+    }
+
+    /// <summary>Raised (on any thread) when a backup was added or removed.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>All backups, newest first.</summary>
+    public IReadOnlyList<BackupEntry> List()
+    {
+        lock (_lock) return Entries().OrderByDescending(e => e.CreatedAt).ToList();
+    }
+
+    public string PathOf(BackupEntry entry) => Path.Combine(_dir, entry.Id + ".bnl");
+
+    /// <summary>Copies <paramref name="fileName"/> from the pen and verifies the copy; the original is not touched.</summary>
+    public async Task<BackupEntry> CreateAsync(string penRoot, string fileName, BackupInfo info,
+        IProgress<long>? progress, CancellationToken ct)
+    {
+        if (!PenWriter.IsSafePenFileName(fileName))
+            throw new InvalidDataException($"Refusing to back up unexpected file name '{fileName}'.");
+        var source = Path.Combine(penRoot, fileName);
+        Directory.CreateDirectory(_dir);
+
+        var id = Guid.NewGuid().ToString("N");
+        var target = Path.Combine(_dir, id + ".bnl");
+        var part = target + ".part";
+        try
+        {
+            long size;
+            string sha;
+            try
+            {
+                size = new FileInfo(source).Length;
+                if (_freeSpace(_dir) is { } free && free < size + SpaceReserve)
+                    throw new InsufficientSpaceException("Not enough space for the backup.", size + SpaceReserve, free,
+                        onPen: false);
+                sha = await CopyAndHashAsync(source, part, progress, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException and not InsufficientSpaceException
+                                       || ex is UnauthorizedAccessException)
+            {
+                if (!Directory.Exists(penRoot))
+                    throw new PenUnavailableException($"Pen '{penRoot}' was disconnected.", ex);
+                throw;
+            }
+
+            // Read the copy back: the original may only be removed once a good copy is on this disk.
+            if (new FileInfo(part).Length != size ||
+                await FileHashing.HashFileAsync(part, CancellationToken.None).ConfigureAwait(false) != sha)
+                throw new ChecksumMismatchException($"The backup of '{fileName}' does not match the original.");
+            File.Move(part, target);
+
+            var entry = new BackupEntry(id, fileName, size, sha, _time.GetUtcNow(), info.PenLabel, info.Reason,
+                info.Title);
+            lock (_lock)
+            {
+                Entries().Add(entry);
+                Save();
+            }
+            Changed?.Invoke(this, EventArgs.Empty);
+            Prune();
+            return entry;
+        }
+        finally
+        {
+            FileHashing.TryDelete(part);
+        }
+    }
+
+    public void Delete(string id)
+    {
+        lock (_lock)
+        {
+            var entries = Entries();
+            if (entries.RemoveAll(e => e.Id == id) == 0) return;
+            FileHashing.TryDelete(Path.Combine(_dir, id + ".bnl"));
+            Save();
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Removes backups older than <see cref="Retention"/>, entries whose file is gone and old files without an entry
+    /// (a damaged index never deletes recent copies).
+    /// </summary>
+    public void Prune()
+    {
+        var limit = _time.GetUtcNow() - Retention;
+        var changed = false;
+        lock (_lock)
+        {
+            var entries = Entries();
+            foreach (var old in entries.Where(e => e.CreatedAt < limit || !File.Exists(PathOf(e))).ToList())
+            {
+                FileHashing.TryDelete(PathOf(old));
+                entries.Remove(old);
+                changed = true;
+            }
+            if (changed) Save();
+
+            if (Directory.Exists(_dir))
+            {
+                var known = entries.Select(e => e.Id + ".bnl").ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var file in new DirectoryInfo(_dir).EnumerateFiles("*.bnl*"))
+                {
+                    if (known.Contains(file.Name) || file.LastWriteTimeUtc >= limit.UtcDateTime) continue;
+                    FileHashing.TryDelete(file.FullName);
+                }
+            }
+        }
+        if (changed) Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private List<BackupEntry> Entries()
+    {
+        if (_entries is not null) return _entries;
+        try
+        {
+            _entries = File.Exists(_indexFile)
+                ? JsonSerializer.Deserialize<List<BackupEntry>>(File.ReadAllText(_indexFile), JsonOptions) ?? []
+                : [];
+            _entries.RemoveAll(e => e is null || !PenWriter.IsSafePenFileName(e.FileName) || !IsId(e.Id));
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            _entries = [];
+        }
+        return _entries;
+    }
+
+    private static bool IsId(string? id) => id is { Length: 32 } && id.All(char.IsAsciiHexDigitLower);
+
+    private void Save()
+    {
+        Directory.CreateDirectory(_dir);
+        var tmp = _indexFile + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(_entries, JsonOptions));
+        File.Move(tmp, _indexFile, overwrite: true);
+    }
+
+    private static async Task<string> CopyAndHashAsync(string source, string part, IProgress<long>? progress,
+        CancellationToken ct)
+    {
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, useAsync: true))
+        await using (var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20,
+                         FileOptions.Asynchronous | FileOptions.WriteThrough))
+        {
+            var buffer = new byte[1 << 20];
+            long total = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                sha.AppendData(buffer, 0, read);
+                await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                total += read;
+                progress?.Report(total);
+            }
+            output.Flush(flushToDisk: true);
+        }
+        return Convert.ToHexStringLower(sha.GetHashAndReset());
+    }
+}

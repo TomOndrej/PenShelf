@@ -13,12 +13,16 @@ public enum WriteOutcome
 
 public interface IPenFileWriter
 {
-    Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file, IProgress<long>? progress,
+    /// <summary>Copies a local file to the pen's root under <paramref name="fileName"/>; never overwrites.</summary>
+    Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string fileName, IProgress<long>? progress,
         Action? onVerifying, CancellationToken ct);
+
+    /// <summary>Removes a file from the pen's root; a file that is already gone is not an error.</summary>
+    Task DeleteAsync(string penRoot, string fileName, CancellationToken ct);
 }
 
 /// <summary>
-/// Copies a verified local book file into the pen's root. Existing files are never overwritten; the data is written to
+/// Copies a verified local file (a book or a backup) into the pen's root. Existing files are never overwritten; the data is written to
 /// "&lt;name&gt;.part" first (the pen only reads .bnl files), renamed when complete and then verified.
 /// </summary>
 public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileWriter
@@ -37,10 +41,13 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         name.IndexOfAny(FatInvalidChars) < 0 &&
         !name.Any(char.IsControl);
 
-    public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
+    public Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
+        IProgress<long>? progress, Action? onVerifying, CancellationToken ct) =>
+        WriteAsync(penRoot, sourcePath, file.FileName, progress, onVerifying, ct);
+
+    public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, string name,
         IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
     {
-        var name = file.FileName;
         if (!IsSafePenFileName(name))
             throw new InvalidDataException($"Refusing to write unexpected file name '{name}'.");
         if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");
@@ -84,6 +91,26 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
         {
             FileHashing.TryDelete(part);
         }
+    }
+
+    public Task DeleteAsync(string penRoot, string fileName, CancellationToken ct)
+    {
+        if (!IsSafePenFileName(fileName))
+            throw new InvalidDataException($"Refusing to delete unexpected file name '{fileName}'.");
+        ct.ThrowIfCancellationRequested();
+        if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");
+        try
+        {
+            var target = Path.Combine(penRoot, fileName);
+            if (File.Exists(target)) File.Delete(target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!Directory.Exists(penRoot))
+                throw new PenUnavailableException($"Pen '{penRoot}' was disconnected.", ex);
+            throw;
+        }
+        return Task.CompletedTask;
     }
 
     private static async Task CopyAsync(string source, string part, IProgress<long>? progress, CancellationToken ct)

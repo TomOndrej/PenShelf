@@ -79,8 +79,10 @@ public sealed partial class BookItemViewModel : ObservableObject
     /// <summary>Context menu text; says why uploading is not possible when it is disabled.</summary>
     public string UploadHeader => _uploadTarget.Check(Book) switch
     {
-        UploadAvailability.Ready or UploadAvailability.OlderOnPen =>
-            Loc.Format("UploadToPen", _uploadTarget.TargetName),
+        UploadAvailability.OlderOnPen when _uploadTarget.ReplacesOlder(Book) =>
+            Loc.Format("UpdateOnPen", _uploadTarget.TargetName),
+        // An older version is there, but it cannot be told apart from another book: upload only, keep the old file.
+        UploadAvailability.Ready or UploadAvailability.OlderOnPen => Loc.Format("UploadToPen", _uploadTarget.TargetName),
         UploadAvailability.AlreadyOnPen => Loc.Get("UploadAlreadyOnPen"),
         UploadAvailability.Queued => Loc.Get("UploadQueued"),
         UploadAvailability.Checking => Loc.Get("UploadChecking"),
