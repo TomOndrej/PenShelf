@@ -48,9 +48,12 @@ public sealed partial class PenFileViewModel : ObservableObject
 
     public PenFile File { get; }
 
-    [ObservableProperty] public partial string Title { get; private set; }
-    [ObservableProperty] public partial string Details { get; private set; }
-    [ObservableProperty] public partial string StatusText { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleName))] public partial string Title { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleName))] public partial string Details { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AccessibleName))] public partial string StatusText { get; private set; }
+
+    /// <summary>What a screen reader announces for the row: title, details and the match state.</summary>
+    public string AccessibleName => AccessibleText.Join(Title, Details, StatusText);
 
     // One flag per state so that XAML can switch the badge style with Classes.xxx bindings.
     [ObservableProperty] public partial bool IsPending { get; private set; } = true;

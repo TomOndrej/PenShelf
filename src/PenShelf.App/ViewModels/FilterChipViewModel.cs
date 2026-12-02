@@ -33,7 +33,7 @@ public sealed partial class FilterChipViewModel : ObservableObject
     public event EventHandler? SelectionChanged;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Text), nameof(IsVisible))]
+    [NotifyPropertyChangedFor(nameof(Text), nameof(IsVisible), nameof(AccessibleName))]
     public partial int Count { get; private set; }
 
     [ObservableProperty]
@@ -41,6 +41,9 @@ public sealed partial class FilterChipViewModel : ObservableObject
     public partial bool IsSelected { get; set; }
 
     public string Text => IsSelected ? $"✓ {_label} {Count}" : $"{_label} {Count}";
+
+    /// <summary>Name for screen readers: without the check mark, the toggle state is announced separately.</summary>
+    public string AccessibleName => $"{_label} {Count}";
 
     /// <summary>Labels without rows are hidden, unless selected (so the user can turn them off again).</summary>
     public bool IsVisible => Count > 0 || IsSelected;

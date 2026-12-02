@@ -27,7 +27,8 @@
                 IsVisible="{Binding HasQueue}" />
       </Grid>
       <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
-                   Minimum="0" Maximum="100" Height="4" IsVisible="{Binding HasActive}" />
+                   Minimum="0" Maximum="100" Height="4" IsVisible="{Binding HasActive}"
+                   AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
 
       <!-- Result of the last upload; errors stay until dismissed -->
       <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding HasMessage}">
@@ -35,7 +36,9 @@
                    TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
                 IsVisible="{Binding CanUndo}" Margin="8,0,0,0" />
-        <Button Grid.Column="2" Content="×" Command="{Binding DismissMessageCommand}" Padding="8,2" Margin="8,0,0,0" />
+        <!-- The "×" glyph alone would be read as "multiplication sign". -->
+        <Button Grid.Column="2" Content="×" Command="{Binding DismissMessageCommand}" Padding="8,2" Margin="8,0,0,0"
+                AutomationProperties.Name="{loc:Tr A11yDismissMessage}" ToolTip.Tip="{loc:Tr A11yDismissMessage}" />
       </Grid>
     </StackPanel>
   </Border>

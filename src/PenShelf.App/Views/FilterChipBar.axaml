@@ -15,7 +15,8 @@
         <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" IsVisible="{Binding IsVisible}"
                       Classes.missing="{Binding IsMissing}" Classes.older="{Binding IsOlder}"
                       Classes.current="{Binding IsCurrent}" Classes.queued="{Binding IsQueued}"
-                      Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}">
+                      Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}"
+                      AutomationProperties.Name="{Binding AccessibleName}">
           <TextBlock Text="{Binding Text}" />
         </ToggleButton>
       </DataTemplate>

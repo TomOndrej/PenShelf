@@ -8,16 +8,19 @@
   <DockPanel Margin="16,16,8,8">
     <!-- Header: title + refresh -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-      <TextBlock Text="{loc:Tr CatalogHeader}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock Text="{loc:Tr CatalogHeader}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                 AutomationProperties.HeadingLevel="1" />
       <Button Grid.Column="1" Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}" />
       <Button Grid.Column="2" Name="ReportProblemButton" Content="?" Margin="8,0,0,0" Padding="10,5"
-              ToolTip.Tip="{loc:Tr ReportProblemTip}"
+              ToolTip.Tip="{loc:Tr ReportProblemTip}" AutomationProperties.Name="{loc:Tr ReportProblemTip}"
               Command="{Binding ReportProblemCommand}" />
     </Grid>
 
     <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
              Text="{Binding SearchQuery}"
-             PlaceholderText="{loc:Tr SearchPlaceholder}" />
+             PlaceholderText="{loc:Tr SearchPlaceholder}"
+             AutomationProperties.Name="{loc:Tr A11yCatalogSearch}"
+             AutomationProperties.HelpText="{loc:Tr SearchPlaceholder}" />
 
     <!-- Filter by the labels of the selected pen; hidden until the pen is matched. -->
     <Panel DockPanel.Dock="Top" IsVisible="{Binding HasChips}">
@@ -26,12 +29,20 @@
 
     <!-- Status line -->
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="60" Margin="0,0,8,0" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="60" Margin="0,0,8,0"
+                   AutomationProperties.Name="{loc:Tr A11yCatalogLoading}" />
       <TextBlock Grid.Column="1" Text="{Binding StatusText}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
     </Grid>
 
     <Panel>
-      <ListBox ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}">
+      <ListBox ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}"
+               AutomationProperties.Name="{loc:Tr CatalogHeader}">
+        <!-- A screen reader announces the row by this name (title, details and state), not by its loose texts. -->
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:BookItemViewModel">
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+          </Style>
+        </ListBox.Styles>
         <ListBox.KeyBindings>
           <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedPageCommand}" />
         </ListBox.KeyBindings>
@@ -53,7 +64,8 @@
                 <ToolTip.Tip>
                   <Image Source="{Binding LargeCover}" Width="300" Stretch="Uniform" />
                 </ToolTip.Tip>
-                <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                <!-- Decorative: the row name already says which book it is. -->
+                <Image Source="{Binding Cover}" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
               </Border>
               <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
               <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center"

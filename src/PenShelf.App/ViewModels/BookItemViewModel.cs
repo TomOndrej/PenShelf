@@ -106,6 +106,9 @@ public sealed partial class BookItemViewModel : ObservableObject
 
     public bool HasPenBadge => PenBadgeText is not null;
 
+    /// <summary>What a screen reader announces for the row: title, details and the pen state.</summary>
+    public string AccessibleName => AccessibleText.Join(Title, Details, PenBadgeText);
+
     /// <summary>Label of the row for filtering; null while no pen is matched.</summary>
     public BadgeKind? Badge => _uploadTarget.Check(Book) switch
     {
@@ -126,6 +129,7 @@ public sealed partial class BookItemViewModel : ObservableObject
         OnPropertyChanged(nameof(UploadHeader));
         OnPropertyChanged(nameof(PenBadgeText));
         OnPropertyChanged(nameof(HasPenBadge));
+        OnPropertyChanged(nameof(AccessibleName));
         OnPropertyChanged(nameof(IsMissing));
         OnPropertyChanged(nameof(IsOlderOnPen));
         OnPropertyChanged(nameof(IsOnPen));
