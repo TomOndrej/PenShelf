@@ -58,7 +58,12 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PenFileViewModel">
             <Grid ColumnDefinitions="48,*,Auto" Margin="0,2">
-              <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080">
+              <!-- Larger preview only when hovering the cover itself (same as in the catalog panel). -->
+              <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080"
+                      ToolTip.ShowDelay="400" ToolTip.ServiceEnabled="{Binding HasCover}">
+                <ToolTip.Tip>
+                  <Image Source="{Binding LargeCover}" Width="300" Stretch="Uniform" />
+                </ToolTip.Tip>
                 <Image Source="{Binding Cover}" Stretch="UniformToFill" />
               </Border>
               <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">

@@ -1,23 +1,28 @@
 using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
+using PenShelf.App.Services;
 using PenShelf.Core;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
 
 namespace PenShelf.App.ViewModels;
 
-public sealed class BookItemViewModel : ObservableObject
+public sealed partial class BookItemViewModel : ObservableObject
 {
     private readonly CoverCache _covers;
+    private readonly IUrlLauncher _launcher;
     private Bitmap? _cover;
     private bool _coverRequested;
+    private bool _largeLoading;
 
-    public BookItemViewModel(Book book, CoverCache covers)
+    public BookItemViewModel(Book book, CoverCache covers, IUrlLauncher launcher)
     {
         Book = book;
         _covers = covers;
+        _launcher = launcher;
 
         var size = SizeFormat.Rounded(book.TotalSize, CultureInfo.CurrentCulture);
         Details = book.Number is null ? size : $"{Loc.Format("BookNumber", book.Number)} · {size}";
@@ -29,6 +34,7 @@ public sealed class BookItemViewModel : ObservableObject
     public string Title => Book.Title;
     public string Details { get; }
     public string SearchKey { get; }
+    public bool HasCover => Book.CoverUrl is not null;
 
     /// <summary>Loaded lazily: the virtualized list only asks for covers of visible rows.</summary>
     public Bitmap? Cover
@@ -44,10 +50,47 @@ public sealed class BookItemViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Hover preview. Only requested when the tooltip opens; until the large image is decoded
+    /// the small thumbnail is shown scaled up, so the bubble is never empty.
+    /// </summary>
+    public Bitmap? LargeCover
+    {
+        get
+        {
+            if (Book.CoverUrl is not { } url) return null;
+            if (CoverLoader.TryGetLarge(url) is { } large) return large;
+            if (!_largeLoading)
+            {
+                _largeLoading = true;
+                _ = LoadLargeCoverAsync(url);
+            }
+            return Cover;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanOpenPage))]
+    private Task OpenPageAsync() => _launcher.OpenAsync(Book.PageUrl);
+
+    private bool CanOpenPage() => UrlPolicy.IsAllowed(Book.PageUrl);
+
     private async Task LoadCoverAsync(string url)
     {
         // Awaited on the UI thread (the getter runs there), so the property can be updated directly.
         _cover = await CoverLoader.LoadAsync(_covers, url);
         if (_cover is not null) OnPropertyChanged(nameof(Cover));
+    }
+
+    private async Task LoadLargeCoverAsync(string url)
+    {
+        try
+        {
+            if (await CoverLoader.LoadLargeAsync(_covers, url) is not null) OnPropertyChanged(nameof(LargeCover));
+        }
+        finally
+        {
+            // Allow a reload later if the preview gets evicted from the shared cache.
+            _largeLoading = false;
+        }
     }
 }

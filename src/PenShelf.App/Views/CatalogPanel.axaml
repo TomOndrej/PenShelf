@@ -22,11 +22,26 @@
     </Grid>
 
     <Panel>
-      <ListBox ItemsSource="{Binding Books}">
+      <ListBox ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}">
+        <ListBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedPageCommand}" />
+        </ListBox.KeyBindings>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:BookItemViewModel">
-            <Grid ColumnDefinitions="48,*" Margin="0,2">
-              <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080">
+            <!-- Transparent background so a right click anywhere in the row opens the context menu. -->
+            <Grid ColumnDefinitions="48,*" Margin="0,2" Background="Transparent">
+              <Grid.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="{loc:Tr OpenBookPage}" Command="{Binding OpenPageCommand}" />
+                </ContextMenu>
+              </Grid.ContextMenu>
+
+              <!-- Larger preview only when hovering the cover itself, not the whole row. -->
+              <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080"
+                      ToolTip.ShowDelay="400" ToolTip.ServiceEnabled="{Binding HasCover}">
+                <ToolTip.Tip>
+                  <Image Source="{Binding LargeCover}" Width="300" Stretch="Uniform" />
+                </ToolTip.Tip>
                 <Image Source="{Binding Cover}" Stretch="UniformToFill" />
               </Border>
               <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">

@@ -35,4 +35,5 @@
   <data name="MatchVerifying" xml:space="preserve"><value>verifying {0}/{1}…</value></data>
   <data name="PenMatchSummary" xml:space="preserve"><value>current {0} · older {1} · unknown {2}</value></data>
   <data name="PenMatchDuplicates" xml:space="preserve"><value>duplicates {0}</value></data>
+  <data name="OpenBookPage" xml:space="preserve"><value>Open book page</value></data>
 </root>

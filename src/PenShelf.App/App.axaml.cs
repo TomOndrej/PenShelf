@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using PenShelf.App.Services;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using PenShelf.Core;
@@ -25,7 +26,10 @@ public partial class App : Application
 
             var paths = AppPaths.Default;
             var covers = new CoverCache(_http, paths);
-            var catalog = new CatalogViewModel(new CatalogClient(_http, paths, CatalogClient.ResolveUrl()), covers);
+            // Resolved lazily: the main window is created below.
+            var launcher = new AvaloniaUrlLauncher(() => desktop.MainWindow);
+            var catalog = new CatalogViewModel(
+                new CatalogClient(_http, paths, CatalogClient.ResolveUrl()), covers, launcher);
 
             var watcher = new PenWatcher(new SystemDriveProvider(), TimeSpan.FromSeconds(2));
             var pen = new PenViewModel(watcher, catalog, covers);

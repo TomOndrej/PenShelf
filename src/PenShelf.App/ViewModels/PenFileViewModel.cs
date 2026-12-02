@@ -20,6 +20,7 @@ public sealed partial class PenFileViewModel : ObservableObject
     private string? _coverUrl;
     private Bitmap? _cover;
     private bool _coverRequested;
+    private bool _largeLoading;
 
     public PenFileViewModel(PenFile file, CoverCache covers)
     {
@@ -60,6 +61,25 @@ public sealed partial class PenFileViewModel : ObservableObject
         }
     }
 
+    /// <summary>True once the file is paired with a catalog book that has a cover.</summary>
+    public bool HasCover => _coverUrl is not null;
+
+    /// <summary>Hover preview, same behavior as in the catalog panel (see <see cref="BookItemViewModel.LargeCover"/>).</summary>
+    public Bitmap? LargeCover
+    {
+        get
+        {
+            if (_coverUrl is not { } url) return null;
+            if (CoverLoader.TryGetLarge(url) is { } large) return large;
+            if (!_largeLoading)
+            {
+                _largeLoading = true;
+                _ = LoadLargeCoverAsync(url);
+            }
+            return Cover;
+        }
+    }
+
     public void Apply(PenFileMatch match)
     {
         Kind = match.Kind;
@@ -93,6 +113,21 @@ public sealed partial class PenFileViewModel : ObservableObject
             _cover = null;
             _coverRequested = false;
             OnPropertyChanged(nameof(Cover));
+            OnPropertyChanged(nameof(HasCover));
+            OnPropertyChanged(nameof(LargeCover));
+        }
+    }
+
+    private async Task LoadLargeCoverAsync(string url)
+    {
+        try
+        {
+            if (await CoverLoader.LoadLargeAsync(_covers, url) is not null && url == _coverUrl)
+                OnPropertyChanged(nameof(LargeCover));
+        }
+        finally
+        {
+            _largeLoading = false;
         }
     }
 

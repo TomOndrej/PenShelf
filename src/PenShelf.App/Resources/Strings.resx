@@ -35,4 +35,5 @@
   <data name="MatchVerifying" xml:space="preserve"><value>ověřuji {0}/{1}…</value></data>
   <data name="PenMatchSummary" xml:space="preserve"><value>aktuálních {0} · starších {1} · neznámých {2}</value></data>
   <data name="PenMatchDuplicates" xml:space="preserve"><value>duplicit {0}</value></data>
+  <data name="OpenBookPage" xml:space="preserve"><value>Otevřít stránku knížky</value></data>
 </root>

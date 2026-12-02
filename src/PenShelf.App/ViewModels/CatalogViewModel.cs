@@ -2,13 +2,15 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
+using PenShelf.App.Services;
 using PenShelf.Core;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
 
 namespace PenShelf.App.ViewModels;
 
-public sealed partial class CatalogViewModel(CatalogClient client, CoverCache covers) : ObservableObject
+public sealed partial class CatalogViewModel(CatalogClient client, CoverCache covers, IUrlLauncher launcher)
+    : ObservableObject
 {
     private List<BookItemViewModel> _all = [];
     private BookCatalog? _catalog;
@@ -29,6 +31,14 @@ public sealed partial class CatalogViewModel(CatalogClient client, CoverCache co
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    public partial BookItemViewModel? SelectedBook { get; set; }
+
+    /// <summary>Enter on the selected row: same action as the context menu item.</summary>
+    [RelayCommand]
+    private Task OpenSelectedPageAsync() =>
+        SelectedBook?.OpenPageCommand is { } cmd && cmd.CanExecute(null) ? cmd.ExecuteAsync(null) : Task.CompletedTask;
 
     public bool HasNoResults => _all.Count > 0 && Books.Count == 0;
 
@@ -82,7 +92,7 @@ public sealed partial class CatalogViewModel(CatalogClient client, CoverCache co
             var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
             _all = catalog.Books
                 .OrderBy(b => b.Title, comparer)
-                .Select(b => new BookItemViewModel(b, covers))
+                .Select(b => new BookItemViewModel(b, covers, launcher))
                 .ToList();
             CatalogChanged?.Invoke(this, EventArgs.Empty);
         }
