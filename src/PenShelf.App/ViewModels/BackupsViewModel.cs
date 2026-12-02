@@ -65,6 +65,13 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
     public BackupEntry Entry { get; } = entry;
     public string Title => Entry.Title;
 
+    /// <summary>What a screen reader announces for the row.</summary>
+    public string AccessibleName => AccessibleText.Join(Title, Details);
+
+    /// <summary>Names of the row buttons, so that each says which backup it acts on.</summary>
+    public string RestoreName => Loc.Format("A11yRestoreBackup", Title);
+    public string DeleteName => Loc.Format("A11yDeleteBackup", Title);
+
     public string Details
     {
         get

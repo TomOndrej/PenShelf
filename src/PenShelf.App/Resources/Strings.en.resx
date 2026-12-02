@@ -109,4 +109,16 @@
   <data name="IssueSystem" xml:space="preserve"><value>System</value></data>
   <data name="IssueError" xml:space="preserve"><value>Error</value></data>
   <data name="IssueFooter" xml:space="preserve"><value>Full report: click “Copy report” in PenShelf and paste it here, or drag the log file here.</value></data>
+  <!-- Accessibility: names read by screen readers for controls without a visible text. -->
+  <data name="A11yCatalogSearch" xml:space="preserve"><value>Search the catalog</value></data>
+  <data name="A11yPenPicker" xml:space="preserve"><value>Selected pen</value></data>
+  <data name="A11yCatalogLoading" xml:space="preserve"><value>Loading the catalog</value></data>
+  <data name="A11yPenLoading" xml:space="preserve"><value>Loading the pen content</value></data>
+  <data name="A11yPenCapacity" xml:space="preserve"><value>Pen space used</value></data>
+  <data name="A11yTransferProgress" xml:space="preserve"><value>Transfer progress</value></data>
+  <data name="A11yPanelSplitter" xml:space="preserve"><value>Panel width</value></data>
+  <data name="A11yDismissMessage" xml:space="preserve"><value>Dismiss message</value></data>
+  <data name="A11yRestoreBackup" xml:space="preserve"><value>Restore to pen: {0}</value></data>
+  <data name="A11yReportText" xml:space="preserve"><value>Report text</value></data>
+  <data name="A11yDeleteBackup" xml:space="preserve"><value>Delete backup: {0}</value></data>
 </root>

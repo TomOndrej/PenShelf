@@ -32,7 +32,8 @@
       <Grid ColumnDefinitions="2*,Auto,3*">
         <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
 
-        <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" />
+        <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns"
+                      AutomationProperties.Name="{loc:Tr A11yPanelSplitter}" />
 
         <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
       </Grid>

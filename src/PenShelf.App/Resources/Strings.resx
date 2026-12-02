@@ -109,4 +109,16 @@
   <data name="IssueSystem" xml:space="preserve"><value>Systém</value></data>
   <data name="IssueError" xml:space="preserve"><value>Chyba</value></data>
   <data name="IssueFooter" xml:space="preserve"><value>Celý report: v PenShelf klikněte na „Zkopírovat report“ a vložte ho sem, nebo sem přetáhněte soubor s logem.</value></data>
+  <!-- Accessibility: names read by screen readers for controls without a visible text. -->
+  <data name="A11yCatalogSearch" xml:space="preserve"><value>Hledat v katalogu</value></data>
+  <data name="A11yPenPicker" xml:space="preserve"><value>Vybraná tužka</value></data>
+  <data name="A11yCatalogLoading" xml:space="preserve"><value>Načítání katalogu</value></data>
+  <data name="A11yPenLoading" xml:space="preserve"><value>Načítání obsahu tužky</value></data>
+  <data name="A11yPenCapacity" xml:space="preserve"><value>Zaplnění tužky</value></data>
+  <data name="A11yTransferProgress" xml:space="preserve"><value>Průběh přenosu</value></data>
+  <data name="A11yPanelSplitter" xml:space="preserve"><value>Šířka panelů</value></data>
+  <data name="A11yDismissMessage" xml:space="preserve"><value>Zavřít zprávu</value></data>
+  <data name="A11yRestoreBackup" xml:space="preserve"><value>Obnovit do tužky: {0}</value></data>
+  <data name="A11yReportText" xml:space="preserve"><value>Text reportu</value></data>
+  <data name="A11yDeleteBackup" xml:space="preserve"><value>Smazat zálohu: {0}</value></data>
 </root>

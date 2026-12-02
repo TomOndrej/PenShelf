@@ -10,13 +10,20 @@
     <!-- Header: title, selected pen, pen picker (only with several pens), refresh -->
     <!-- The picker shares the flexible column with the pen name, so long names never push the buttons out. -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
-      <TextBlock Text="{loc:Tr PenPanelTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock Text="{loc:Tr PenPanelTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                 AutomationProperties.HeadingLevel="1" />
       <TextBlock Grid.Column="1" Text="{Binding PenTitle}" Opacity="0.7" Margin="12,0,0,0"
                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                  IsVisible="{Binding !HasMultiplePens}" />
       <ComboBox Grid.Column="1" Margin="12,0,8,0" MinWidth="160" HorizontalAlignment="Stretch"
                 ItemsSource="{Binding Pens}" SelectedItem="{Binding SelectedPen}"
-                IsVisible="{Binding HasMultiplePens}">
+                IsVisible="{Binding HasMultiplePens}"
+                AutomationProperties.Name="{loc:Tr A11yPenPicker}">
+        <ComboBox.Styles>
+          <Style Selector="ComboBoxItem" x:DataType="pen:PenDrive">
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+          </Style>
+        </ComboBox.Styles>
         <ComboBox.ItemTemplate>
           <DataTemplate x:DataType="pen:PenDrive">
             <TextBlock Text="{Binding DisplayName}" />
@@ -30,13 +37,16 @@
 
     <!-- Capacity -->
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Spacing="4" IsVisible="{Binding IsLoaded}">
-      <ProgressBar Value="{Binding UsedPercent}" Minimum="0" Maximum="100" Height="6" />
+      <ProgressBar Value="{Binding UsedPercent}" Minimum="0" Maximum="100" Height="6"
+                   AutomationProperties.Name="{loc:Tr A11yPenCapacity}"
+                   AutomationProperties.HelpText="{Binding CapacityText}" />
       <TextBlock Text="{Binding CapacityText}" Opacity="0.7" FontSize="12" />
     </StackPanel>
 
     <!-- Search and label filter of the pen content -->
     <StackPanel DockPanel.Dock="Top" IsVisible="{Binding IsLoaded}">
-      <TextBox Margin="0,0,0,8" Text="{Binding SearchQuery}" PlaceholderText="{loc:Tr PenSearchPlaceholder}" />
+      <TextBox Margin="0,0,0,8" Text="{Binding SearchQuery}" PlaceholderText="{loc:Tr PenSearchPlaceholder}"
+               AutomationProperties.Name="{loc:Tr PenSearchPlaceholder}" />
       <Panel IsVisible="{Binding HasChips}">
         <views:FilterChipBar DataContext="{Binding Chips}" />
       </Panel>
@@ -44,12 +54,19 @@
 
     <!-- Status line -->
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="60" Margin="0,0,8,0" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="60" Margin="0,0,8,0"
+                   AutomationProperties.Name="{loc:Tr A11yPenLoading}" />
       <TextBlock Grid.Column="1" Text="{Binding StatusText}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
     </Grid>
 
     <Panel>
-      <ListBox ItemsSource="{Binding Files}" IsVisible="{Binding IsLoaded}">
+      <ListBox ItemsSource="{Binding Files}" IsVisible="{Binding IsLoaded}"
+               AutomationProperties.Name="{loc:Tr PenPanelTitle}">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:PenFileViewModel">
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+          </Style>
+        </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PenFileViewModel">
             <Grid ColumnDefinitions="48,*,Auto" Margin="0,2" Background="Transparent">
@@ -66,7 +83,7 @@
                 <ToolTip.Tip>
                   <Image Source="{Binding LargeCover}" Width="300" Stretch="Uniform" />
                 </ToolTip.Tip>
-                <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                <Image Source="{Binding Cover}" Stretch="UniformToFill" AutomationProperties.AccessibilityView="Raw" />
               </Border>
               <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
               <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center"
