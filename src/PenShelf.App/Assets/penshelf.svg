@@ -1,0 +1,30 @@
+<!-- PenShelf app icon: books on a shelf and a talking pen. Source of penshelf.ico and penshelf-256.png
+     (regenerate them with tools/render-icon.py after editing). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>PenShelf</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0F5F5A"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <!-- books in the badge colors of the app, on a shelf -->
+  <rect x="44" y="92" width="40" height="124" rx="6" fill="#2E7D32"/>
+  <rect x="44" y="108" width="40" height="8" fill="#ffffff" opacity="0.35"/>
+  <rect x="90" y="72" width="44" height="144" rx="6" fill="#E65100"/>
+  <rect x="90" y="90" width="44" height="8" fill="#ffffff" opacity="0.35"/>
+  <rect x="140" y="112" width="36" height="104" rx="6" fill="#1565C0"/>
+  <rect x="140" y="128" width="36" height="8" fill="#ffffff" opacity="0.35"/>
+  <rect x="36" y="212" width="184" height="12" rx="6" fill="#0B3B38"/>
+  <!-- pen touching a book with its tip -->
+  <g transform="rotate(28 186 120)">
+    <rect x="168" y="50" width="38" height="108" rx="19" fill="#ffffff"/>
+    <rect x="168" y="84" width="38" height="10" fill="#CBD5E1"/>
+    <path d="M168 150 L206 150 L192 184 L182 184 Z" fill="#ffffff"/>
+    <circle cx="187" cy="186" r="6" fill="#0F172A"/>
+  </g>
+  <!-- sound from the top of the pen -->
+  <path d="M177.3 69.5 A34 34 0 0 1 196.4 44.6" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+  <path d="M161.6 66.7 A50 50 0 0 1 189.7 30.1" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" opacity="0.7"/>
+</svg>

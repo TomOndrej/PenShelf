@@ -1,3 +1,5 @@
+<img src="src/PenShelf.App/Assets/penshelf.svg" width="96" alt="PenShelf icon">
+
 # PenShelf
 
 **English** | [Čeština](README.cs.md)

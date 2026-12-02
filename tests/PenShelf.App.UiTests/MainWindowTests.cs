@@ -47,6 +47,14 @@ public sealed class MainWindowTests
     }
 
     [AvaloniaFact]
+    public async Task MainWindow_HasAppIcon()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(MainWindow_HasAppIcon));
+
+        Assert.NotNull(ui.Window.Icon);
+    }
+
+    [AvaloniaFact]
     public async Task Search_FiltersRows_AndReportsNoResults()
     {
         await using var ui = await UiSession.StartAsync(nameof(Search_FiltersRows_AndReportsNoResults));

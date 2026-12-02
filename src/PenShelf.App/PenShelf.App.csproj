@@ -5,6 +5,8 @@
     <AssemblyName>PenShelf</AssemblyName>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Icon of PenShelf.exe; generated from Assets/penshelf.svg by tools/render-icon.py. -->
+    <ApplicationIcon>Assets\penshelf.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Czech is the primary UI language; English lives in a satellite assembly. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -14,6 +16,9 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PenShelf.Core\PenShelf.Core.csproj" />
