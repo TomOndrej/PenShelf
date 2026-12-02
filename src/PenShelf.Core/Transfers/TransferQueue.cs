@@ -1,4 +1,6 @@
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.Core.Backups;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Library;
@@ -126,10 +128,13 @@ public sealed class TransferQueue : IAsyncDisposable
     private readonly List<TransferJob> _pending = [];
     private readonly Lock _lock = new();
     private readonly Task _worker;
+    private readonly ILogger _log;
 
     /// <param name="backups">Required for deleting, updating and restoring; plain uploads work without it.</param>
-    public TransferQueue(IBookDownloader downloader, IPenFileWriter writer, BackupStore? backups = null)
+    public TransferQueue(IBookDownloader downloader, IPenFileWriter writer, BackupStore? backups = null,
+        ILogger? logger = null)
     {
+        _log = logger ?? NullLogger.Instance;
         _downloader = downloader;
         _writer = writer;
         _backups = backups;
@@ -244,10 +249,12 @@ public sealed class TransferQueue : IAsyncDisposable
                     break;
             }
             job.State = TransferState.Done;
+            _log.LogInformation("{Kind} of {Title} on {Pen} done", job.Kind, job.Title, job.Pen.Root);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             job.State = TransferState.Canceled;
+            _log.LogInformation("{Kind} of {Title} on {Pen} canceled", job.Kind, job.Title, job.Pen.Root);
         }
         catch (Exception ex)
         {
@@ -263,6 +270,8 @@ public sealed class TransferQueue : IAsyncDisposable
                 _ => TransferError.Other,
             };
             job.State = TransferState.Failed;
+            _log.LogError(ex, "{Kind} of {Title} on {Pen} failed ({Error})", job.Kind, job.Title, job.Pen.Root,
+                job.Error);
         }
     }
 
@@ -316,6 +325,7 @@ public sealed class TransferQueue : IAsyncDisposable
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
+                    _log.LogWarning(ex, "Could not put {File} back on the pen after a failed update", backup.FileName);
                     // The pen is gone or the name is taken; the user can still restore it from the backup list.
                 }
             }

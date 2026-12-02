@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.ProblemReportView"
+             x:DataType="vm:ProblemReportViewModel">
+  <!-- An overlay panel of the main window; after a crash the same view sits in its own window (ProblemReportWindow). -->
+  <Border Classes="dialog" Width="640" MaxHeight="560">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+        <WrapPanel>
+          <Button Name="CopyButton" Content="{loc:Tr ReportCopy}" Command="{Binding CopyCommand}" Classes="accent"
+                  Margin="0,0,8,0" />
+          <Button Name="IssueButton" Content="{loc:Tr ReportOnGitHub}" Command="{Binding OpenIssueCommand}"
+                  Margin="0,0,8,0" />
+          <Button Name="LogsButton" Content="{loc:Tr ReportOpenLogs}" Command="{Binding OpenLogsCommand}"
+                  IsVisible="{Binding CanOpenLogs}" />
+        </WrapPanel>
+        <Button Grid.Column="1" Name="CloseButton" Content="{Binding CloseText}" Command="{Binding CloseCommand}"
+                VerticalAlignment="Bottom" />
+      </Grid>
+
+      <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Text="{Binding Status}" Opacity="0.7" Margin="0,8,0,0"
+                 IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+      <TextBox Name="ReportBox" Text="{Binding Report, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap"
+               FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace" FontSize="12" MinHeight="160" />
+    </DockPanel>
+  </Border>
+</UserControl>

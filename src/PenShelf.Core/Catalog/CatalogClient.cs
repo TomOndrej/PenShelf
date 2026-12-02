@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net.Http.Headers;
 
 namespace PenShelf.Core.Catalog;
@@ -18,8 +20,10 @@ public enum RefreshStatus
 public sealed record CatalogRefreshResult(BookCatalog? Catalog, RefreshStatus Status, string? Error = null);
 
 /// <summary>Downloads the public catalog and keeps a local copy so the app also works offline.</summary>
-public sealed class CatalogClient(HttpClient http, AppPaths paths, Uri catalogUrl)
+public sealed class CatalogClient(HttpClient http, AppPaths paths, Uri catalogUrl, ILogger? logger = null)
 {
+    private readonly ILogger _log = logger ?? NullLogger.Instance;
+
     public static readonly Uri DefaultUrl =
         new("https://raw.githubusercontent.com/TomOndrej/albi-katalog/main/catalog.json");
 
@@ -39,6 +43,7 @@ public sealed class CatalogClient(HttpClient http, AppPaths paths, Uri catalogUr
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException)
         {
+            _log.LogWarning(ex, "Saved catalog is unreadable");
             return null;
         }
     }
@@ -57,7 +62,10 @@ public sealed class CatalogClient(HttpClient http, AppPaths paths, Uri catalogUr
 
             using var response = await http.SendAsync(request, ct);
             if (response.StatusCode == HttpStatusCode.NotModified && cached is not null)
+            {
+                _log.LogInformation("Catalog not modified ({Books} books)", cached.Books.Count);
                 return new CatalogRefreshResult(cached, RefreshStatus.NotModified);
+            }
 
             response.EnsureSuccessStatusCode();
             var json = await response.Content.ReadAsStringAsync(ct);
@@ -70,11 +78,14 @@ public sealed class CatalogClient(HttpClient http, AppPaths paths, Uri catalogUr
             else if (File.Exists(paths.CatalogEtagFile))
                 File.Delete(paths.CatalogEtagFile);
 
+            _log.LogInformation("Catalog downloaded ({Books} books)", catalog.Books.Count);
             return new CatalogRefreshResult(catalog, RefreshStatus.Updated);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidDataException
                                    && !ct.IsCancellationRequested)
         {
+            _log.LogWarning(ex, "Catalog download failed from {Url}; using {Source}", catalogUrl,
+                cached is null ? "nothing" : "the saved copy");
             return cached is not null
                 ? new CatalogRefreshResult(cached, RefreshStatus.Offline, ex.Message)
                 : new CatalogRefreshResult(null, RefreshStatus.Failed, ex.Message);

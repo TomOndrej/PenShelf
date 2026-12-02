@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Transfers;
 
@@ -15,8 +17,10 @@ public interface IBookDownloader
 /// Local library of downloaded books (AppPaths.BooksDirectory). Files are stored as "&lt;sha256&gt;.bnl", so a book is
 /// downloaded once and reused for every pen, and identical files of different books share one copy.
 /// </summary>
-public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long?>? freeSpace = null) : IBookDownloader
+public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long?>? freeSpace = null,
+    ILogger? logger = null) : IBookDownloader
 {
+    private readonly ILogger _log = logger ?? NullLogger.Instance;
     private readonly Func<string, long?> _freeSpace = freeSpace ?? FileHashing.FreeSpace;
 
     public string PathFor(BookFile file) =>
@@ -49,12 +53,14 @@ public sealed class BookStore(HttpClient http, AppPaths paths, Func<string, long
             try
             {
                 await DownloadAsync(url, path, file, size, progress, ct).ConfigureAwait(false);
+                _log.LogInformation("Downloaded {File} ({Size} B) from {Url}", file.FileName, size, url);
                 return path;
             }
             // TaskCanceledException without our token being canceled is an HTTP timeout, i.e. a failed download.
             catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException
                                        && !ct.IsCancellationRequested)
             {
+                _log.LogWarning(ex, "Download of {File} from {Url} failed", file.FileName, url);
                 last = ex; // try the next URL with the same content
             }
         }

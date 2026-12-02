@@ -1,5 +1,7 @@
 using Avalonia;
+using PenShelf.App.Diagnostics;
 using PenShelf.App.Localization;
+using PenShelf.Core;
 
 namespace PenShelf.App;
 
@@ -9,7 +11,18 @@ internal static class Program
     public static void Main(string[] args)
     {
         Loc.ApplyCulture(args);
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        AppLog.Start(AppPaths.Default, args);
+        CrashHandler.InstallProcessHandlers();
+        try
+        {
+            BuildAvaloniaApp()
+                .AfterSetup(_ => AvaloniaLogSink.Install())
+                .StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            AppLog.Stop();
+        }
     }
 
     // Also used by the Avalonia previewer.

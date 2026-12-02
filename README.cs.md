@@ -36,6 +36,10 @@ dotnet test                                       # všechny testy
 
 Katalog, obálky, stažené knížky a zálohy se ukládají do uživatelské složky s daty (`%LOCALAPPDATA%\PenShelf` ve Windows), takže aplikace funguje i offline. Proměnnou `PENSHELF_CATALOG_URL` lze změnit adresu katalogu.
 
+## Diagnostika
+
+Aplikace zapisuje log do `%LOCALAPPDATA%\PenShelf\logs` (denní soubory, uchovávají se týden; `--verbose` přidá ladicí zprávy). Nic se nikam neodesílá. Tlačítko **?** vedle nadpisu katalogu nebo okno, které se objeví po neočekávané chybě, umožní zkopírovat report (verze aplikace, systém, chyba a konec logu, se skrytou cestou k uživatelské složce) a otevřít předvyplněné [hlášení na GitHubu](https://github.com/TomOndrej/PenShelf/issues/new). Reporty o pádech se ukládají i jako `crash-*.txt` ve stejné složce.
+
 ## Licence
 
 [MIT](LICENSE)

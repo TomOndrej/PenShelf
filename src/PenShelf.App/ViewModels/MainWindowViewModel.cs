@@ -1,13 +1,19 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace PenShelf.App.ViewModels;
 
-public sealed class MainWindowViewModel(
-    CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay)
+public sealed partial class MainWindowViewModel(
+    CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
+    Action reportProblem)
     : ObservableObject
 {
     public CatalogViewModel Catalog { get; } = catalog;
     public PenViewModel Pen { get; } = pen;
     public TransferBarViewModel Transfers { get; } = transfers;
     public OverlayHost Overlay { get; } = overlay;
+
+    /// <summary>Opens the panel with the problem report and the link to GitHub issues.</summary>
+    [RelayCommand]
+    private void ReportProblem() => reportProblem();
 }

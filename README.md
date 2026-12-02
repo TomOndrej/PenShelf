@@ -36,6 +36,10 @@ dotnet test                                       # all tests
 
 The catalog, covers, downloaded books and backups are kept in the per-user data folder (`%LOCALAPPDATA%\PenShelf` on Windows), so the app also works offline. `PENSHELF_CATALOG_URL` overrides the catalog URL.
 
+## Diagnostics
+
+The app writes a log to `%LOCALAPPDATA%\PenShelf\logs` (daily files, kept for a week; `--verbose` adds debug messages). Nothing is sent anywhere. The **?** button next to the catalog header, or the window shown after an unexpected error, lets you copy a problem report (app version, system, the error and the end of the log, with your profile folder hidden) and open a pre-filled [GitHub issue](https://github.com/TomOndrej/PenShelf/issues/new). Crash reports are also saved as `crash-*.txt` in the same folder.
+
 ## License
 
 [MIT](LICENSE)

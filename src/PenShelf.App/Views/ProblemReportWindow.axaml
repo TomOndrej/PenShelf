@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PenShelf.App.ViewModels"
+        xmlns:views="using:PenShelf.App.Views"
+        x:Class="PenShelf.App.Views.ProblemReportWindow"
+        x:DataType="vm:ProblemReportViewModel"
+        Title="{Binding Title}"
+        Width="700" Height="600" MinWidth="420" MinHeight="320"
+        WindowStartupLocation="CenterScreen">
+  <!--
+    The only dialog in its own OS window: after a crash the main window may be what is broken, or not there yet.
+    Every other report is an overlay panel of the main window.
+  -->
+  <Window.Styles>
+    <!-- The frame style lives in the main window; the report only needs its spacing here. -->
+    <Style Selector="Border.dialog">
+      <Setter Property="Padding" Value="20" />
+    </Style>
+  </Window.Styles>
+  <views:ProblemReportView />
+</Window>
