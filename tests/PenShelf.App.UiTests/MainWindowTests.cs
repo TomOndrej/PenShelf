@@ -20,17 +20,17 @@ public sealed class MainWindowTests
     /// <summary>
     /// Pen with the current Doprava, an older Zvěrolékař (other content, old file name) and an unknown file.
     /// </summary>
-    private static FakePen FirstPen(UiSession ui) =>
+    internal static FakePen FirstPen(UiSession ui) =>
         ui.NewPen("pen1")
             .WithFile("doprava_1001.bnl", ui.Catalog.Content(Doprava))
             .WithFile("Zverolekar.bnl", Bytes("old zverolekar", 6_500))
             .WithFile("neznama.bnl", Bytes("unknown", 1_234));
 
     /// <summary>Pen with only Velká kniha her.</summary>
-    private static FakePen SecondPen(UiSession ui) =>
+    internal static FakePen SecondPen(UiSession ui) =>
         ui.NewPen("pen2").WithFile("velka_kniha_her_3000.bnl", ui.Catalog.Content(VelkaKnihaHer));
 
-    private static Task WaitForMatchedPen(UiSession ui, string title, string badge) =>
+    internal static Task WaitForMatchedPen(UiSession ui, string title, string badge) =>
         ui.WaitUntil(() => ui.CatalogBadge(title) == badge, $"catalog badge '{badge}' on '{title}'");
 
     [AvaloniaFact]
@@ -100,12 +100,7 @@ public sealed class MainWindowTests
         await ui.ConnectAsync(second);
         await WaitForMatchedPen(ui, Doprava, OnPen); // the first pen stays selected
 
-        var picker = ui.Single<PenPanel>().GetVisualDescendants().OfType<ComboBox>().Single();
-        await ui.WaitUntil(() => picker.IsEffectivelyVisible, "pen picker shown");
-        ui.Click(picker);
-        await ui.WaitUntil(() => picker.IsDropDownOpen, "pen picker open");
-        var item = ui.Visible<ComboBoxItem>().Single(i => i.DataContext is Core.Pen.PenDrive d && d.Root == second.Root);
-        ui.Click(item);
+        await ui.SelectPenAsync(second);
 
         await WaitForMatchedPen(ui, VelkaKnihaHer, OnPen);
         Assert.Equal(NotOnPen, ui.CatalogBadge(Doprava));

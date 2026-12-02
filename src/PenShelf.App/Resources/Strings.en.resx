@@ -7,6 +7,7 @@
   <data name="AppTitle" xml:space="preserve"><value>PenShelf – library for the Albi pen</value></data>
   <data name="CatalogHeader" xml:space="preserve"><value>Book catalog</value></data>
   <data name="SearchPlaceholder" xml:space="preserve"><value>Search by title, number or file</value></data>
+  <data name="PenSearchPlaceholder" xml:space="preserve"><value>Search the pen</value></data>
   <data name="RefreshButton" xml:space="preserve"><value>Refresh</value></data>
   <data name="BookNumber" xml:space="preserve"><value>No. {0}</value></data>
   <data name="BooksCount" xml:space="preserve"><value>Books: {0}</value></data>

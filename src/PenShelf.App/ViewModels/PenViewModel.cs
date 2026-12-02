@@ -32,6 +32,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     private CancellationTokenSource? _matchCts;
     private HashSet<string> _currentBookIds = new(StringComparer.Ordinal);
     private HashSet<string> _olderBookIds = new(StringComparer.Ordinal);
+    private List<PenFileViewModel> _allFiles = [];
+    private string _status = "";
 
     /// <summary>
     /// Root of the pen whose content has been matched; the book sets above belong to it. Kept while the same pen
@@ -45,6 +47,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         _catalog = catalog;
         _covers = covers;
         _transfers = transfers;
+        Chips.SelectionChanged += (_, _) => ApplyFilter();
         _watcher.PensChanged += (_, pens) => Dispatcher.UIThread.Post(() => HandlePensChanged(pens));
         _catalog.CatalogChanged += (_, _) => StartMatching();
         _transfers.JobChanged += (_, job) =>
@@ -98,7 +101,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         if (onShownPen && !job.AlreadyPresent) _ = LoadAsync(SelectedPen!);
     }
 
-    partial void OnStateChanged(PenPanelState value) => RaiseChanged();
+    partial void OnStateChanged(PenPanelState value)
+    {
+        RaiseChanged();
+        ApplyFilter();
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMultiplePens))]
@@ -138,6 +145,48 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     public bool IsLoading => State == PenPanelState.Loading;
     public bool IsLoaded => State == PenPanelState.Loaded;
     public bool HasMessage => Message is not null;
+
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = "";
+
+    /// <summary>Clickable labels above the list (shown once the pen content is matched).</summary>
+    public FilterChips Chips { get; } = new(
+        (BadgeKind.Current, "MatchCurrent"),
+        (BadgeKind.Older, "MatchOlder"),
+        (BadgeKind.Unknown, "MatchUnknown"),
+        (BadgeKind.Duplicate, "MatchDuplicate"));
+
+    [ObservableProperty]
+    public partial bool HasChips { get; private set; }
+
+    /// <summary>The pen has books, but none matches the search and the selected labels.</summary>
+    [ObservableProperty]
+    public partial bool HasNoResults { get; private set; }
+
+    partial void OnSearchQueryChanged(string value) => ApplyFilter();
+
+    /// <summary>Shows the files matching the search and the selected labels; the search survives switching pens.</summary>
+    private void ApplyFilter()
+    {
+        var (rows, hasLabels) = Chips.Apply(_allFiles,
+            f => string.IsNullOrWhiteSpace(SearchQuery) || SearchText.Matches(f.SearchKey, SearchQuery),
+            f => f.Badge);
+        if (!rows.SequenceEqual(Files)) Files = rows;
+        HasChips = hasLabels;
+        HasNoResults = State == PenPanelState.Loaded && _allFiles.Count > 0 && rows.Count == 0;
+        UpdateStatusText();
+    }
+
+    private void SetStatus(string status)
+    {
+        _status = status;
+        UpdateStatusText();
+    }
+
+    private void UpdateStatusText() =>
+        StatusText = Files.Count < _allFiles.Count && _status.Length > 0
+            ? $"{Loc.Format("BooksFiltered", Files.Count, _allFiles.Count)} · {_status}"
+            : _status;
     public string PenTitle => SelectedPen?.DisplayName ?? "";
 
     private void HandlePensChanged(IReadOnlyList<PenDrive> pens)
@@ -171,7 +220,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         CancelMatching();
         State = PenPanelState.Loading;
         Message = null;
-        StatusText = Loc.Get("PenLoading");
+        SetStatus(Loc.Get("PenLoading"));
 
         try
         {
@@ -180,18 +229,19 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
 
             _content = content;
             var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
-            Files = content.Files.OrderBy(f => f.Name, comparer).Select(f => new PenFileViewModel(f, _covers)).ToList();
+            _allFiles = content.Files.OrderBy(f => f.Name, comparer).Select(f => new PenFileViewModel(f, _covers)).ToList();
 
             var culture = CultureInfo.CurrentCulture;
             CapacityText = Loc.Format("PenFreeSpace",
                 SizeFormat.Auto(content.FreeBytes, culture), SizeFormat.Auto(content.TotalBytes, culture));
             UsedPercent = content.TotalBytes > 0 ? 100.0 * content.UsedBytes / content.TotalBytes : 0;
 
-            var status = Loc.Format("PenFilesSummary", Files.Count, SizeFormat.Auto(content.BooksBytes, culture));
+            var status = Loc.Format("PenFilesSummary", _allFiles.Count, SizeFormat.Auto(content.BooksBytes, culture));
             _contentStatus = content.UpdateFilePresent ? $"{status} · {Loc.Get("PenUpdatePending")}" : status;
-            StatusText = _contentStatus;
-            Message = Files.Count == 0 ? Loc.Get("PenNoBooks") : null;
+            Message = _allFiles.Count == 0 ? Loc.Get("PenNoBooks") : null;
             State = PenPanelState.Loaded;
+            SetStatus(_contentStatus);
+            ApplyFilter();
 
             StartMatching();
         }
@@ -218,7 +268,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         var progress = new Progress<MatchProgress>(p =>
         {
             if (!cts.IsCancellationRequested)
-                StatusText = $"{_contentStatus} · {Loc.Format("MatchVerifying", p.Done, p.Total)}";
+                SetStatus($"{_contentStatus} · {Loc.Format("MatchVerifying", p.Done, p.Total)}");
         });
 
         try
@@ -228,7 +278,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
             if (version != _loadVersion || cts.IsCancellationRequested) return;
 
             var byName = matches.ToDictionary(m => m.File.Name, StringComparer.Ordinal);
-            foreach (var row in Files)
+            foreach (var row in _allFiles)
                 if (byName.TryGetValue(row.File.Name, out var match)) row.Apply(match);
 
             _currentBookIds = matches.Where(m => m.Kind == MatchKind.Current)
@@ -239,7 +289,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
             _matchedRoot = pen.Root;
             RaiseChanged();
 
-            StatusText = $"{_contentStatus} · {Summary(matches)}";
+            SetStatus($"{_contentStatus} · {Summary(matches)}");
+            ApplyFilter(); // rows now have labels and titles to search
         }
         catch (OperationCanceledException)
         {
@@ -277,8 +328,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         CancelMatching();
         ForgetMatches();
         _content = null;
-        Files = [];
-        StatusText = "";
+        _allFiles = [];
+        SetStatus("");
+        ApplyFilter();
         Message = Loc.Get("PenDisconnected");
         State = PenPanelState.Error;
         // The pen most likely vanished; let the watcher notice without waiting for the next tick.
@@ -291,10 +343,11 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
         CancelMatching();
         ForgetMatches();
         _content = null;
-        Files = [];
+        _allFiles = [];
         CapacityText = "";
         UsedPercent = 0;
-        StatusText = "";
+        SetStatus("");
+        ApplyFilter();
         Message = Loc.Get("PenNotConnected");
         State = PenPanelState.NoPen;
     }

@@ -22,12 +22,25 @@ public sealed partial class CatalogViewModel : ObservableObject
         _covers = covers;
         _launcher = launcher;
         _uploadTarget = uploadTarget;
+        Chips = new FilterChips(
+            (BadgeKind.NotOnPen, "BadgeNotOnPen"),
+            (BadgeKind.OlderOnPen, "BadgeOlderOnPen"),
+            (BadgeKind.OnPen, "BadgeOnPen"),
+            (BadgeKind.Queued, "BadgeQueued"));
+        Chips.SelectionChanged += (_, _) => ApplyFilter();
         // One subscription for all rows (rows are recreated when the catalog changes, so they must not subscribe).
         uploadTarget.Changed += (_, _) =>
         {
             foreach (var row in _all) row.RefreshUploadState();
+            ApplyFilter(); // labels changed: counts and the label filter
         };
     }
+
+    /// <summary>Clickable labels above the list (shown once the selected pen is matched).</summary>
+    public FilterChips Chips { get; }
+
+    [ObservableProperty]
+    public partial bool HasChips { get; private set; }
 
     private List<BookItemViewModel> _all = [];
     private BookCatalog? _catalog;
@@ -122,9 +135,12 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     private void ApplyFilter()
     {
-        Books = string.IsNullOrWhiteSpace(SearchQuery)
-            ? _all
-            : _all.Where(b => SearchText.Matches(b.SearchKey, SearchQuery)).ToList();
+        var (rows, hasLabels) = Chips.Apply(_all,
+            b => string.IsNullOrWhiteSpace(SearchQuery) || SearchText.Matches(b.SearchKey, SearchQuery),
+            b => b.Badge);
+        // Keep the same list instance when nothing changed, so the selection and scroll position survive refreshes.
+        if (!rows.SequenceEqual(Books)) Books = rows;
+        HasChips = hasLabels;
         OnPropertyChanged(nameof(HasNoResults));
         UpdateStatus();
     }

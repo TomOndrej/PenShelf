@@ -7,6 +7,7 @@
   <data name="AppTitle" xml:space="preserve"><value>PenShelf – knihovna pro Albi tužku</value></data>
   <data name="CatalogHeader" xml:space="preserve"><value>Katalog knížek</value></data>
   <data name="SearchPlaceholder" xml:space="preserve"><value>Hledat podle názvu, čísla nebo souboru</value></data>
+  <data name="PenSearchPlaceholder" xml:space="preserve"><value>Hledat v tužce</value></data>
   <data name="RefreshButton" xml:space="preserve"><value>Obnovit</value></data>
   <data name="BookNumber" xml:space="preserve"><value>č. {0}</value></data>
   <data name="BooksCount" xml:space="preserve"><value>Knížek: {0}</value></data>

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PenShelf.App.ViewModels"
              xmlns:loc="using:PenShelf.App.Localization"
+             xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.CatalogPanel"
              x:DataType="vm:CatalogViewModel">
   <DockPanel Margin="16,16,8,8">
@@ -14,6 +15,11 @@
     <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
              Text="{Binding SearchQuery}"
              PlaceholderText="{loc:Tr SearchPlaceholder}" />
+
+    <!-- Filter by the labels of the selected pen; hidden until the pen is matched. -->
+    <Panel DockPanel.Dock="Top" IsVisible="{Binding HasChips}">
+      <views:FilterChipBar DataContext="{Binding Chips}" />
+    </Panel>
 
     <!-- Status line -->
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
