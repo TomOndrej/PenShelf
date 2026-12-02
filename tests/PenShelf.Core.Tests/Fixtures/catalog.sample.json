@@ -25,7 +25,8 @@
           "altUrls": [],
           "size": 208258560,
           "sha256": "ae5fa7117ca2360105f2bef52be47646a098274e4f493bfb0193ee5a55fb5d31",
-          "headSha256": "259e8380bab3abd352d4813cf2a10726853f039bcd28b1712f1de4c3c1b24314"
+          "headSha256": "259e8380bab3abd352d4813cf2a10726853f039bcd28b1712f1de4c3c1b24314",
+          "prefixSha256": "330b346f96dd89dd5d6c63d55efa731eafa73bcfe9b0ee6cfc4a8e16fa4cb938"
         }
       ]
     },
@@ -50,7 +51,8 @@
           "altUrls": [],
           "size": 100233728,
           "sha256": "6bc10950565df945659c4cab868a617d68c7fd4984194f590a9de85309933cb0",
-          "headSha256": "9f558fcf1130fe9bfebc43bb78e72fac8401f172e8d47b4b3e03c646ad2e2977"
+          "headSha256": "9f558fcf1130fe9bfebc43bb78e72fac8401f172e8d47b4b3e03c646ad2e2977",
+          "prefixSha256": "3cb4cd2f1b82ef0eb4cdaac160390fe079d965009acde54f4a8464a9f6ed07e9"
         }
       ]
     }

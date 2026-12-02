@@ -32,6 +32,12 @@ public sealed partial class CatalogViewModel(CatalogClient client, CoverCache co
 
     public bool HasNoResults => _all.Count > 0 && Books.Count == 0;
 
+    /// <summary>The catalog currently shown, or null before the first successful load.</summary>
+    public BookCatalog? Current => _catalog;
+
+    /// <summary>Raised on the UI thread when a catalog with different content is shown.</summary>
+    public event EventHandler? CatalogChanged;
+
     /// <summary>Shows the saved catalog immediately, then refreshes it from the internet.</summary>
     public async Task InitializeAsync()
     {
@@ -78,6 +84,7 @@ public sealed partial class CatalogViewModel(CatalogClient client, CoverCache co
                 .OrderBy(b => b.Title, comparer)
                 .Select(b => new BookItemViewModel(b, covers))
                 .ToList();
+            CatalogChanged?.Invoke(this, EventArgs.Empty);
         }
         else
         {

@@ -61,4 +61,6 @@ public sealed record BookFile
     public long? Size { get; init; }
     public string? Sha256 { get; init; }
     public string? HeadSha256 { get; init; }
+    /// <summary>SHA-256 of the first 64 KiB; missing in catalogs generated before it was introduced.</summary>
+    public string? PrefixSha256 { get; init; }
 }

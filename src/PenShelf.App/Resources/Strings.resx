@@ -25,4 +25,14 @@
   <data name="PenFilesSummary" xml:space="preserve"><value>Souborů: {0} · {1}</value></data>
   <data name="PenUpdatePending" xml:space="preserve"><value>čeká aktualizace firmwaru</value></data>
   <data name="PenNoBooks" xml:space="preserve"><value>V tužce nejsou žádné knížky</value></data>
+  <data name="MatchPending" xml:space="preserve"><value>Ověřuji…</value></data>
+  <data name="MatchCurrent" xml:space="preserve"><value>Aktuální</value></data>
+  <data name="MatchOlder" xml:space="preserve"><value>Starší verze</value></data>
+  <data name="MatchUnknown" xml:space="preserve"><value>Neznámý</value></data>
+  <data name="MatchDuplicate" xml:space="preserve"><value>Duplicita</value></data>
+  <data name="MatchMaybe" xml:space="preserve"><value>možná: {0}</value></data>
+  <data name="MatchAndMore" xml:space="preserve"><value>{0} a další ({1})</value></data>
+  <data name="MatchVerifying" xml:space="preserve"><value>ověřuji {0}/{1}…</value></data>
+  <data name="PenMatchSummary" xml:space="preserve"><value>aktuálních {0} · starších {1} · neznámých {2}</value></data>
+  <data name="PenMatchDuplicates" xml:space="preserve"><value>duplicit {0}</value></data>
 </root>

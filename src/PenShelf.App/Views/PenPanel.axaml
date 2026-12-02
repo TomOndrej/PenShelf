@@ -38,12 +38,39 @@
 
     <Panel>
       <ListBox ItemsSource="{Binding Files}" IsVisible="{Binding IsLoaded}">
+        <ListBox.Styles>
+          <!-- Match state badge; solid mid-tone colors with white text read well in light and dark themes. -->
+          <Style Selector="Border.badge">
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="#80808080" />
+          </Style>
+          <Style Selector="Border.badge TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="White" />
+          </Style>
+          <Style Selector="Border.badge.current"><Setter Property="Background" Value="#2E7D32" /></Style>
+          <Style Selector="Border.badge.older"><Setter Property="Background" Value="#E65100" /></Style>
+          <Style Selector="Border.badge.unknown"><Setter Property="Background" Value="#757575" /></Style>
+          <Style Selector="Border.badge.duplicate"><Setter Property="Background" Value="#C62828" /></Style>
+        </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PenFileViewModel">
-            <StackPanel Margin="0,2">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" />
-            </StackPanel>
+            <Grid ColumnDefinitions="48,*,Auto" Margin="0,2">
+              <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080">
+                <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+              </Border>
+              <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Border Grid.Column="2" Classes="badge"
+                      Classes.current="{Binding IsCurrent}" Classes.older="{Binding IsOlder}"
+                      Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}">
+                <TextBlock Text="{Binding StatusText}" />
+              </Border>
+            </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>

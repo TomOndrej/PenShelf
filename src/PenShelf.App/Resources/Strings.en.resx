@@ -25,4 +25,14 @@
   <data name="PenFilesSummary" xml:space="preserve"><value>Files: {0} · {1}</value></data>
   <data name="PenUpdatePending" xml:space="preserve"><value>firmware update pending</value></data>
   <data name="PenNoBooks" xml:space="preserve"><value>There are no books on the pen</value></data>
+  <data name="MatchPending" xml:space="preserve"><value>Verifying…</value></data>
+  <data name="MatchCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="MatchOlder" xml:space="preserve"><value>Older version</value></data>
+  <data name="MatchUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="MatchDuplicate" xml:space="preserve"><value>Duplicate</value></data>
+  <data name="MatchMaybe" xml:space="preserve"><value>maybe: {0}</value></data>
+  <data name="MatchAndMore" xml:space="preserve"><value>{0} and {1} more</value></data>
+  <data name="MatchVerifying" xml:space="preserve"><value>verifying {0}/{1}…</value></data>
+  <data name="PenMatchSummary" xml:space="preserve"><value>current {0} · older {1} · unknown {2}</value></data>
+  <data name="PenMatchDuplicates" xml:space="preserve"><value>duplicates {0}</value></data>
 </root>

@@ -24,12 +24,11 @@ public partial class App : Application
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("PenShelf/0.1");
 
             var paths = AppPaths.Default;
-            var catalog = new CatalogViewModel(
-                new CatalogClient(_http, paths, CatalogClient.ResolveUrl()),
-                new CoverCache(_http, paths));
+            var covers = new CoverCache(_http, paths);
+            var catalog = new CatalogViewModel(new CatalogClient(_http, paths, CatalogClient.ResolveUrl()), covers);
 
             var watcher = new PenWatcher(new SystemDriveProvider(), TimeSpan.FromSeconds(2));
-            var pen = new PenViewModel(watcher);
+            var pen = new PenViewModel(watcher, catalog, covers);
 
             desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel(catalog, pen) };
             desktop.Exit += (_, _) =>

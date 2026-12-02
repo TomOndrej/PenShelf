@@ -1,0 +1,218 @@
+using System.Security.Cryptography;
+using PenShelf.Core.Catalog;
+using PenShelf.Core.Matching;
+using PenShelf.Core.Pen;
+
+namespace PenShelf.Core.Tests;
+
+public sealed class MatchingTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "penshelf-match-" + Guid.NewGuid().ToString("N"));
+
+    public MatchingTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+    }
+
+    // --- file name keys ----------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("Atlas_sveta.bnl", "Atlas světa")]
+    [InlineData("Zverolekar.bnl.bnl", "zverolekar")]
+    [InlineData("anglictina-pro-samouky_3328-20220222-123801.bnl", "Angličtina pro samouky")]
+    [InlineData("Puzzle_Svet .bnl", "Puzzle - Svět")]
+    [InlineData("Zpivanky_1_2. vydani.bnl", "Zpívánky 1 - 2. vydání")]
+    [InlineData("velka-kniha-her_3810.bnl", "Velká kniha her")]
+    public void Key_MatchesTitle(string fileName, string title) =>
+        Assert.Equal(FileNameKey.Key(title), FileNameKey.Key(fileName));
+
+    [Theory]
+    [InlineData("Angli_tina pro samouky 2_3571.bnl", "3571")]
+    [InlineData("Globus_2.0_3235.bnl", "3235")]
+    [InlineData("anglictina-pro-samouky_3328-20220222-123801.bnl", "3328")]
+    [InlineData("Zpivanky_1_2. vydani.bnl", null)]
+    [InlineData("Doprava.bnl", null)]
+    public void Number(string fileName, string? expected) => Assert.Equal(expected, FileNameKey.Number(fileName));
+
+    // --- matcher -----------------------------------------------------------------------------
+
+    /// <summary>Fake pen: file name -> content; the reader hashes the requested prefix and counts reads.</summary>
+    private sealed class FakeReader(Dictionary<string, byte[]> files) : IPrefixReader
+    {
+        public List<(string Name, int Length)> Reads { get; } = [];
+
+        public Task<string> HashPrefixAsync(string path, int length, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            var name = Path.GetFileName(path);
+            Reads.Add((name, length));
+            if (!files.TryGetValue(name, out var data)) throw new PenUnavailableException("gone");
+            return Task.FromResult(Sha(data.AsSpan(0, Math.Min(length, data.Length))));
+        }
+    }
+
+    private static string Sha(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private static byte[] Data(int seed, int length)
+    {
+        var d = new byte[length];
+        new Random(seed).NextBytes(d);
+        return d;
+    }
+
+    private static BookFile CatalogFile(string name, byte[] data, bool withPrefix = true) => new()
+    {
+        FileName = name,
+        Url = "https://example.test/" + name,
+        Size = data.Length,
+        Sha256 = Sha(data),
+        HeadSha256 = Sha(data.AsSpan(0, Math.Min(data.Length, PenCatalogMatcher.HeadSize))),
+        PrefixSha256 = withPrefix ? Sha(data.AsSpan(0, Math.Min(data.Length, PenCatalogMatcher.PrefixSize))) : null,
+    };
+
+    private static Book CatalogBook(string id, string title, string? number, params BookFile[] files) => new()
+    {
+        Id = id, Title = title, Number = number, PageUrl = "https://example.test/" + id, Files = [.. files],
+    };
+
+    private static PenContent Pen(Dictionary<string, byte[]> files) => new(
+        files.Select(f => new PenFile(f.Key, f.Value.Length, DateTimeOffset.UnixEpoch)).ToList(), 0, 0, false);
+
+    private static readonly byte[] Velka = Data(1, 200_000);
+    private static readonly byte[] Farm = Data(2, 150_000);
+    private static readonly byte[] AtlasNew = Data(3, 120_000);
+    private static readonly byte[] Pohadky = Data(4, 90_000);
+
+    private static BookCatalog Catalog(bool withPrefix = true) => new()
+    {
+        SchemaVersion = 1,
+        Books =
+        [
+            CatalogBook("velka-kniha-her", "Velká kniha her", "3810", CatalogFile("velka-kniha-her_3810.bnl", Velka, withPrefix)),
+            CatalogBook("tele-a-prase", "Tele a prase - rozšíření Na farmě", null, CatalogFile("na_farme_2.bnl", Farm, withPrefix)),
+            CatalogBook("beran-a-slepice", "Beran a slepice - rozšíření Na farmě", null, CatalogFile("na_farme_2.bnl", Farm, withPrefix)),
+            CatalogBook("atlas-sveta", "Atlas světa", "1978", CatalogFile("atlas_sveta_1978.bnl", AtlasNew, withPrefix)),
+            CatalogBook("pohadkove-uceni", "Pohádkové učení", "2951", CatalogFile("pohadkove-uceni_2951.bnl", Pohadky, withPrefix)),
+            CatalogBook("albi-tuzka-pohadkove-uceni", "Albi tužka 2.0 a Pohádkové učení", "2952", CatalogFile("pohadkove_uceni.bnl", Data(5, 80_000), withPrefix)),
+            CatalogBook("anglictina", "Angličtina pro samouky 2", "3571", CatalogFile("anglictina-pro-samouky-2_3571.bnl", Data(6, 70_000), withPrefix)),
+        ],
+    };
+
+    private static async Task<(IReadOnlyList<PenFileMatch> Matches, FakeReader Reader)> Run(
+        Dictionary<string, byte[]> pen, BookCatalog? catalog = null)
+    {
+        var reader = new FakeReader(pen);
+        var matches = await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), catalog ?? Catalog(), reader);
+        return (matches, reader);
+    }
+
+    [Fact]
+    public async Task ExactMatch_IsCurrent()
+    {
+        var (m, reader) = await Run(new() { ["velka-kniha-her_3810.bnl"] = Velka });
+        Assert.Equal(MatchKind.Current, m[0].Kind);
+        Assert.Equal("velka-kniha-her", Assert.Single(m[0].Books).Id);
+        Assert.Equal([("velka-kniha-her_3810.bnl", PenCatalogMatcher.PrefixSize)], reader.Reads);
+    }
+
+    [Fact]
+    public async Task RenamedExactCopy_IsStillCurrent()
+    {
+        var (m, _) = await Run(new() { ["Velka kniha.bnl"] = Velka });
+        Assert.Equal(MatchKind.Current, m[0].Kind);
+    }
+
+    [Fact]
+    public async Task SameSizeDifferentContent_IsNotCurrent()
+    {
+        var other = Data(99, Velka.Length);
+        var (m, _) = await Run(new() { ["velka-kniha-her_3810.bnl"] = other });
+        Assert.Equal(MatchKind.Older, m[0].Kind); // the name still points to the book
+    }
+
+    [Fact]
+    public async Task SharedContent_ListsAllBooks()
+    {
+        var (m, _) = await Run(new() { ["na_farme_2.bnl"] = Farm });
+        Assert.Equal(MatchKind.Current, m[0].Kind);
+        Assert.Equal(["beran-a-slepice", "tele-a-prase"], m[0].Books.Select(b => b.Id).Order());
+    }
+
+    [Fact]
+    public async Task OlderVersion_ByName_ByNumber_Ambiguous_Unknown()
+    {
+        var (m, reader) = await Run(new()
+        {
+            ["Atlas_sveta.bnl"] = Data(10, 111_111),
+            ["Angli_tina pro samouky 2_3571.bnl"] = Data(11, 55_555),
+            ["Pohadkove uceni.bnl"] = Data(12, 44_444),
+            ["Kdyz_roboti_brebenti_dvojstrana_1.bnl"] = Data(13, 33_333),
+        });
+        var byName = m.ToDictionary(x => x.File.Name);
+
+        Assert.Equal("atlas-sveta", Assert.Single(byName["Atlas_sveta.bnl"].Books).Id);
+        Assert.Equal(MatchKind.Older, byName["Atlas_sveta.bnl"].Kind);
+        Assert.Equal("anglictina", Assert.Single(byName["Angli_tina pro samouky 2_3571.bnl"].Books).Id);
+        Assert.Equal(2, byName["Pohadkove uceni.bnl"].Books.Count);
+        Assert.Equal(MatchKind.Unknown, byName["Kdyz_roboti_brebenti_dvojstrana_1.bnl"].Kind);
+        Assert.Empty(reader.Reads); // no size matches a catalog file, so nothing is read from the pen
+    }
+
+    [Fact]
+    public async Task SecondCopyOfSameContent_IsDuplicate()
+    {
+        var (m, _) = await Run(new() { ["a_copy.bnl"] = Velka, ["velka-kniha-her_3810.bnl"] = Velka });
+        Assert.False(m.Single(x => x.File.Name == "a_copy.bnl").Duplicate);
+        Assert.True(m.Single(x => x.File.Name == "velka-kniha-her_3810.bnl").Duplicate);
+        Assert.All(m, x => Assert.Equal(MatchKind.Current, x.Kind));
+    }
+
+    [Fact]
+    public async Task CatalogWithoutPrefix_FallsBackToOneMegabyteHash()
+    {
+        var (m, reader) = await Run(new() { ["velka-kniha-her_3810.bnl"] = Velka }, Catalog(withPrefix: false));
+        Assert.Equal(MatchKind.Current, m[0].Kind);
+        Assert.Equal(PenCatalogMatcher.HeadSize, Assert.Single(reader.Reads).Length);
+    }
+
+    [Fact]
+    public async Task Progress_And_Cancellation()
+    {
+        var reports = new List<MatchProgress>();
+        var pen = new Dictionary<string, byte[]> { ["velka-kniha-her_3810.bnl"] = Velka, ["x.bnl"] = Data(20, 10) };
+        await PenCatalogMatcher.MatchAsync("X:/", Pen(pen), Catalog(), new FakeReader(pen),
+            new SyncProgress(reports.Add));
+        Assert.Equal([new MatchProgress(0, 1), new MatchProgress(1, 1)], reports);
+
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            PenCatalogMatcher.MatchAsync("X:/", Pen(pen), Catalog(), new FakeReader(pen), null, cts.Token));
+    }
+
+    private sealed class SyncProgress(Action<MatchProgress> report) : IProgress<MatchProgress>
+    {
+        public void Report(MatchProgress value) => report(value);
+    }
+
+    // --- real prefix reader ------------------------------------------------------------------
+
+    [Fact]
+    public async Task FilePrefixReader_HashesPrefix_ShortFile_AndMissingFile()
+    {
+        var big = Data(30, 100_000);
+        var small = Data(31, 1_000);
+        File.WriteAllBytes(Path.Combine(_dir, "big.bnl"), big);
+        File.WriteAllBytes(Path.Combine(_dir, "small.bnl"), small);
+        var reader = new FilePrefixReader();
+
+        Assert.Equal(Sha(big.AsSpan(0, 65_536)),
+            await reader.HashPrefixAsync(Path.Combine(_dir, "big.bnl"), 65_536, CancellationToken.None));
+        Assert.Equal(Sha(small),
+            await reader.HashPrefixAsync(Path.Combine(_dir, "small.bnl"), 65_536, CancellationToken.None));
+        await Assert.ThrowsAsync<PenUnavailableException>(() =>
+            reader.HashPrefixAsync(Path.Combine(_dir, "missing.bnl"), 65_536, CancellationToken.None));
+    }
+}

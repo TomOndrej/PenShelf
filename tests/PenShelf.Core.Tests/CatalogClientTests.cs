@@ -96,6 +96,7 @@ public sealed class CatalogClientTests : IDisposable
         Assert.Equal("3810", book.Number);
         Assert.Equal(100233728, book.TotalSize);
         Assert.StartsWith("6bc10950", book.Files[0].Sha256);
+        Assert.Matches("^[0-9a-f]{64}$", book.Files[0].PrefixSha256);
         Assert.NotNull(book.CoverUrl);
         Assert.Null(catalog.Books.Single(b => b.Id == "doprava").Number);
     }
