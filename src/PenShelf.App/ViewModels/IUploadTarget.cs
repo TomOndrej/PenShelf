@@ -23,6 +23,10 @@ public interface IUploadTarget
 
     string? TargetName { get; }
     UploadAvailability Check(Book book);
+
+    /// <summary>Whether uploading the book also replaces its older version on the pen (an update).</summary>
+    bool ReplacesOlder(Book book);
+
     void Upload(Book book);
 }
 
@@ -50,6 +54,7 @@ public sealed class UploadTargetProxy : IUploadTarget
 
     public string? TargetName => _inner?.TargetName;
     public UploadAvailability Check(Book book) => _inner?.Check(book) ?? UploadAvailability.NoPen;
+    public bool ReplacesOlder(Book book) => _inner?.ReplacesOlder(book) == true;
     public void Upload(Book book) => _inner?.Upload(book);
 
     private void Forward(object? sender, EventArgs e) => Changed?.Invoke(this, e);

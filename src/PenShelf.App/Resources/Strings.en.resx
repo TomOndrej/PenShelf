@@ -63,4 +63,33 @@
   <data name="ErrorDownload" xml:space="preserve"><value>download failed</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>the pen was disconnected</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>unexpected error: {0}</value></data>
+  <data name="UpdateOnPen" xml:space="preserve"><value>Update on pen {0}</value></data>
+  <data name="UpdateFileOnPen" xml:space="preserve"><value>Update to the current version</value></data>
+  <data name="DeletePenFile" xml:space="preserve"><value>Delete from pen…</value></data>
+  <data name="DeleteConfirmTitle" xml:space="preserve"><value>Delete from the pen?</value></data>
+  <data name="DeleteConfirmText" xml:space="preserve"><value>“{0}” ({1}) will be deleted from the pen. A copy is saved on this computer first and can be restored from Backups for 30 days.</value></data>
+  <data name="DeleteButton" xml:space="preserve"><value>Delete</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
+  <data name="BackupsButton" xml:space="preserve"><value>Backups</value></data>
+  <data name="BackupsTitle" xml:space="preserve"><value>Backups of pen files</value></data>
+  <data name="BackupsEmpty" xml:space="preserve"><value>No backups yet. They are made when a book is deleted or updated on the pen.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Backups older than 30 days are deleted automatically.</value></data>
+  <data name="BackupReasonDeleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="BackupReasonReplaced" xml:space="preserve"><value>Replaced by update</value></data>
+  <data name="BackupFromPen" xml:space="preserve"><value>from pen {0}</value></data>
+  <data name="RestoreToPen" xml:space="preserve"><value>Restore to pen</value></data>
+  <data name="RestoreNoPen" xml:space="preserve"><value>Connect a pen to restore.</value></data>
+  <data name="DeleteBackup" xml:space="preserve"><value>Delete backup</value></data>
+  <data name="DeleteBackupConfirmTitle" xml:space="preserve"><value>Delete the backup?</value></data>
+  <data name="DeleteBackupConfirmText" xml:space="preserve"><value>The backup “{0}” will be permanently deleted from this computer.</value></data>
+  <data name="TransferBackingUp" xml:space="preserve"><value>backing up {0} %</value></data>
+  <data name="TransferDeleting" xml:space="preserve"><value>deleting from pen</value></data>
+  <data name="TransferRestoring" xml:space="preserve"><value>restoring to pen {0} %</value></data>
+  <data name="TransferDeleted" xml:space="preserve"><value>Deleted from the pen: {0}</value></data>
+  <data name="TransferUpdated" xml:space="preserve"><value>Updated on the pen: {0}</value></data>
+  <data name="TransferRestored" xml:space="preserve"><value>Restored to the pen: {0}</value></data>
+  <data name="TransferDeleteFailed" xml:space="preserve"><value>Could not delete {0}: {1}</value></data>
+  <data name="TransferRestoreFailed" xml:space="preserve"><value>Could not restore {0}: {1}</value></data>
+  <data name="UndoButton" xml:space="preserve"><value>Undo</value></data>
 </root>

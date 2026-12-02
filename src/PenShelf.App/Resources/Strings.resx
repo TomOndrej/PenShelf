@@ -63,4 +63,33 @@
   <data name="ErrorDownload" xml:space="preserve"><value>nepodařilo se stáhnout</value></data>
   <data name="ErrorPenGone" xml:space="preserve"><value>tužka se odpojila</value></data>
   <data name="ErrorOther" xml:space="preserve"><value>neočekávaná chyba: {0}</value></data>
+  <data name="UpdateOnPen" xml:space="preserve"><value>Aktualizovat v tužce {0}</value></data>
+  <data name="UpdateFileOnPen" xml:space="preserve"><value>Aktualizovat na aktuální verzi</value></data>
+  <data name="DeletePenFile" xml:space="preserve"><value>Smazat z tužky…</value></data>
+  <data name="DeleteConfirmTitle" xml:space="preserve"><value>Smazat z tužky?</value></data>
+  <data name="DeleteConfirmText" xml:space="preserve"><value>„{0}“ ({1}) se smaže z tužky. Nejdřív se uloží kopie do tohoto počítače a 30 dní ji půjde obnovit v okně Zálohy.</value></data>
+  <data name="DeleteButton" xml:space="preserve"><value>Smazat</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Zrušit</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Zavřít</value></data>
+  <data name="BackupsButton" xml:space="preserve"><value>Zálohy</value></data>
+  <data name="BackupsTitle" xml:space="preserve"><value>Zálohy souborů z tužky</value></data>
+  <data name="BackupsEmpty" xml:space="preserve"><value>Zatím žádné zálohy. Vzniknou při smazání nebo aktualizaci knížky v tužce.</value></data>
+  <data name="BackupsRetention" xml:space="preserve"><value>Zálohy starší než 30 dní se mažou automaticky.</value></data>
+  <data name="BackupReasonDeleted" xml:space="preserve"><value>Smazáno</value></data>
+  <data name="BackupReasonReplaced" xml:space="preserve"><value>Nahrazeno aktualizací</value></data>
+  <data name="BackupFromPen" xml:space="preserve"><value>z tužky {0}</value></data>
+  <data name="RestoreToPen" xml:space="preserve"><value>Obnovit do tužky</value></data>
+  <data name="RestoreNoPen" xml:space="preserve"><value>Pro obnovení připojte tužku.</value></data>
+  <data name="DeleteBackup" xml:space="preserve"><value>Smazat zálohu</value></data>
+  <data name="DeleteBackupConfirmTitle" xml:space="preserve"><value>Smazat zálohu?</value></data>
+  <data name="DeleteBackupConfirmText" xml:space="preserve"><value>Záloha „{0}“ se trvale smaže z tohoto počítače.</value></data>
+  <data name="TransferBackingUp" xml:space="preserve"><value>zálohuji {0} %</value></data>
+  <data name="TransferDeleting" xml:space="preserve"><value>mažu z tužky</value></data>
+  <data name="TransferRestoring" xml:space="preserve"><value>obnovuji do tužky {0} %</value></data>
+  <data name="TransferDeleted" xml:space="preserve"><value>Smazáno z tužky: {0}</value></data>
+  <data name="TransferUpdated" xml:space="preserve"><value>Aktualizováno v tužce: {0}</value></data>
+  <data name="TransferRestored" xml:space="preserve"><value>Obnoveno do tužky: {0}</value></data>
+  <data name="TransferDeleteFailed" xml:space="preserve"><value>Nepodařilo se smazat {0}: {1}</value></data>
+  <data name="TransferRestoreFailed" xml:space="preserve"><value>Nepodařilo se obnovit {0}: {1}</value></data>
+  <data name="UndoButton" xml:space="preserve"><value>Vrátit zpět</value></data>
 </root>

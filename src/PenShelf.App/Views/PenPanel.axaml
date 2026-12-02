@@ -8,12 +8,13 @@
              x:DataType="vm:PenViewModel">
   <DockPanel Margin="8,16,16,8">
     <!-- Header: title, selected pen, pen picker (only with several pens), refresh -->
+    <!-- The picker shares the flexible column with the pen name, so long names never push the buttons out. -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
       <TextBlock Text="{loc:Tr PenPanelTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
       <TextBlock Grid.Column="1" Text="{Binding PenTitle}" Opacity="0.7" Margin="12,0,0,0"
                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                  IsVisible="{Binding !HasMultiplePens}" />
-      <ComboBox Grid.Column="2" Margin="12,0,8,0" MinWidth="160"
+      <ComboBox Grid.Column="1" Margin="12,0,8,0" MinWidth="160" HorizontalAlignment="Stretch"
                 ItemsSource="{Binding Pens}" SelectedItem="{Binding SelectedPen}"
                 IsVisible="{Binding HasMultiplePens}">
         <ComboBox.ItemTemplate>
@@ -22,7 +23,9 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button Grid.Column="3" Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}" />
+      <Button Grid.Column="2" Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}" />
+      <Button Grid.Column="3" Name="BackupsButton" Content="{loc:Tr BackupsButton}"
+              Command="{Binding ShowBackupsCommand}" Margin="8,0,0,0" />
     </Grid>
 
     <!-- Capacity -->
@@ -49,7 +52,14 @@
       <ListBox ItemsSource="{Binding Files}" IsVisible="{Binding IsLoaded}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PenFileViewModel">
-            <Grid ColumnDefinitions="48,*,Auto" Margin="0,2">
+            <Grid ColumnDefinitions="48,*,Auto" Margin="0,2" Background="Transparent">
+              <Grid.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="{loc:Tr UpdateFileOnPen}" Command="{Binding UpdateCommand}"
+                            IsVisible="{Binding HasUpdate}" />
+                  <MenuItem Header="{loc:Tr DeletePenFile}" Command="{Binding DeleteCommand}" />
+                </ContextMenu>
+              </Grid.ContextMenu>
               <!-- Larger preview only when hovering the cover itself (same as in the catalog panel). -->
               <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080"
                       ToolTip.ShowDelay="400" ToolTip.ServiceEnabled="{Binding HasCover}">

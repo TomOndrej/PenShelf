@@ -1,0 +1,405 @@
+using System.Security.Cryptography;
+using PenShelf.Core.Backups;
+using PenShelf.Core.Catalog;
+using PenShelf.Core.Library;
+using PenShelf.Core.Matching;
+using PenShelf.Core.Pen;
+using PenShelf.Core.Transfers;
+
+namespace PenShelf.Core.Tests;
+
+/// <summary>Backups, deleting from the pen, updates that replace older files, and restoring.</summary>
+public sealed class BackupTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "penshelf-backup-" + Guid.NewGuid().ToString("N"));
+    private readonly AppPaths _paths;
+    private readonly string _pen;
+    private readonly PenDrive _drive;
+    private readonly ManualTime _time = new(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero));
+
+    public BackupTests()
+    {
+        _paths = new AppPaths(Path.Combine(_dir, "app"));
+        _pen = Path.Combine(_dir, "pen");
+        Directory.CreateDirectory(_pen);
+        _drive = new PenDrive(_pen, "ALBI", 1000, 1000);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+    }
+
+    private sealed class ManualTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private static byte[] Data(int seed, int length = 100_000)
+    {
+        var d = new byte[length];
+        new Random(seed).NextBytes(d);
+        return d;
+    }
+
+    private static string Sha(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+
+    private string OnPen(string name, byte[] data)
+    {
+        var path = Path.Combine(_pen, name);
+        File.WriteAllBytes(path, data);
+        return path;
+    }
+
+    private BackupStore Store(Func<string, long?>? freeSpace = null) =>
+        new(_paths, _time, freeSpace ?? (_ => long.MaxValue));
+
+    private static readonly BackupInfo Deleted = new("Kniha", "ALBI", BackupReason.Deleted);
+
+    // --- BackupStore ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Create_CopiesAndVerifies_KeepsOriginal()
+    {
+        var data = Data(1);
+        OnPen("kniha.bnl", data);
+        var store = Store();
+
+        var entry = await store.CreateAsync(_pen, "kniha.bnl", Deleted, null, CancellationToken.None);
+
+        Assert.Equal(data, File.ReadAllBytes(store.PathOf(entry)));
+        Assert.Equal(Sha(data), entry.Sha256);
+        Assert.Equal(data.Length, entry.Size);
+        Assert.Equal(("kniha.bnl", "Kniha", "ALBI", BackupReason.Deleted, _time.Now),
+            (entry.FileName, entry.Title, entry.PenLabel, entry.Reason, entry.CreatedAt));
+        Assert.True(File.Exists(Path.Combine(_pen, "kniha.bnl")));
+        Assert.Empty(Directory.GetFiles(_paths.BackupsDirectory, "*.part"));
+    }
+
+    [Fact]
+    public async Task Index_SurvivesReopen_NewestFirst()
+    {
+        OnPen("a.bnl", Data(1));
+        OnPen("b.bnl", Data(2));
+        var store = Store();
+        await store.CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None);
+        _time.Now += TimeSpan.FromMinutes(1);
+        await store.CreateAsync(_pen, "b.bnl", Deleted, null, CancellationToken.None);
+
+        Assert.Equal(["b.bnl", "a.bnl"], Store().List().Select(e => e.FileName));
+    }
+
+    [Fact]
+    public async Task Prune_RemovesBackupsOlderThan30Days()
+    {
+        OnPen("old.bnl", Data(1));
+        OnPen("new.bnl", Data(2));
+        var store = Store();
+        var old = await store.CreateAsync(_pen, "old.bnl", Deleted, null, CancellationToken.None);
+        _time.Now += TimeSpan.FromDays(20);
+        await store.CreateAsync(_pen, "new.bnl", Deleted, null, CancellationToken.None);
+
+        _time.Now += TimeSpan.FromDays(10) + TimeSpan.FromMinutes(1);
+        store.Prune();
+
+        Assert.Equal(["new.bnl"], store.List().Select(e => e.FileName));
+        Assert.False(File.Exists(store.PathOf(old)));
+    }
+
+    [Fact]
+    public async Task Delete_RemovesEntryAndFile()
+    {
+        OnPen("a.bnl", Data(1));
+        var store = Store();
+        var entry = await store.CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None);
+
+        store.Delete(entry.Id);
+
+        Assert.Empty(store.List());
+        Assert.False(File.Exists(store.PathOf(entry)));
+    }
+
+    [Fact]
+    public async Task DamagedIndex_ListsNothing_AndKeepsRecentFiles()
+    {
+        OnPen("a.bnl", Data(1));
+        var entry = await Store().CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None);
+        File.WriteAllText(Path.Combine(_paths.BackupsDirectory, "index.json"), "{ not json");
+
+        var store = Store();
+        store.Prune();
+
+        Assert.Empty(store.List());
+        Assert.True(File.Exists(store.PathOf(entry))); // a damaged index never deletes a recent copy
+    }
+
+    [Fact]
+    public async Task Create_NotEnoughLocalSpace_Throws()
+    {
+        OnPen("a.bnl", Data(1));
+        var ex = await Assert.ThrowsAsync<InsufficientSpaceException>(() =>
+            Store(_ => 1000).CreateAsync(_pen, "a.bnl", Deleted, null, CancellationToken.None));
+        Assert.False(ex.OnPen);
+    }
+
+    [Theory]
+    [InlineData("..\\evil.bnl")]
+    [InlineData("notes.txt")]
+    public async Task Create_RejectsUnexpectedNames(string name) =>
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            Store().CreateAsync(_pen, name, Deleted, null, CancellationToken.None));
+
+    // --- PenWriter.DeleteAsync -----------------------------------------------------------------
+
+    [Fact]
+    public async Task PenDelete_RemovesFile_AndRejectsUnsafeNames()
+    {
+        var path = OnPen("a.bnl", Data(1));
+        var writer = new PenWriter();
+
+        await writer.DeleteAsync(_pen, "a.bnl", CancellationToken.None);
+        await writer.DeleteAsync(_pen, "a.bnl", CancellationToken.None); // already gone: no error
+
+        Assert.False(File.Exists(path));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            writer.DeleteAsync(_pen, "../a.bnl", CancellationToken.None));
+        await Assert.ThrowsAsync<PenUnavailableException>(() =>
+            writer.DeleteAsync(Path.Combine(_dir, "unplugged"), "a.bnl", CancellationToken.None));
+    }
+
+    // --- Queue: delete, update, restore ----------------------------------------------------------
+
+    /// <summary>Serves catalog files from memory, like the book store after a download.</summary>
+    private sealed class LocalDownloader(string dir, Dictionary<string, byte[]> files) : IBookDownloader
+    {
+        public bool Fail { get; set; }
+
+        public Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct)
+        {
+            if (Fail) throw new DownloadFailedException("offline");
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, Guid.NewGuid().ToString("N"));
+            File.WriteAllBytes(path, files[file.FileName]);
+            return Task.FromResult(path);
+        }
+    }
+
+    private static Book BookWith(string name, byte[] data) => new()
+    {
+        Id = "kniha", Title = "Kniha", PageUrl = "https://example.test/kniha",
+        Files = [new BookFile { FileName = name, Url = "https://example.test/" + name, Size = data.Length, Sha256 = Sha(data) }],
+    };
+
+    private (TransferQueue Queue, BackupStore Store, LocalDownloader Downloader) Queue(
+        Dictionary<string, byte[]>? files = null, Func<string, long?>? penSpace = null)
+    {
+        var store = Store();
+        var downloader = new LocalDownloader(Path.Combine(_dir, "dl"), files ?? []);
+        return (new TransferQueue(downloader, new PenWriter(penSpace ?? (_ => long.MaxValue)), store), store, downloader);
+    }
+
+    private static async Task<TransferJob> Finished(TransferJob job)
+    {
+        for (var i = 0; i < 500 && !job.IsFinished; i++) await Task.Delay(10);
+        Assert.True(job.IsFinished);
+        return job;
+    }
+
+    [Fact]
+    public async Task QueueDelete_BacksUpThenRemoves_AndRestoreBringsItBack()
+    {
+        var data = Data(1);
+        var path = OnPen("kniha.bnl", data);
+        var (queue, store, _) = Queue();
+        await using var _q = queue;
+
+        var job = await Finished(queue.EnqueueDelete(_drive, new PenFileRef("kniha.bnl", "Kniha"), data.Length)!);
+
+        Assert.Equal(TransferState.Done, job.State);
+        Assert.False(File.Exists(path));
+        var backup = Assert.Single(store.List());
+        Assert.Equal(backup, Assert.Single(job.Backups));
+        Assert.True(job.CanUndo);
+
+        var restore = await Finished(queue.EnqueueRestore(_drive, backup)!);
+        Assert.Equal(TransferState.Done, restore.State);
+        Assert.Equal(data, File.ReadAllBytes(path));
+        Assert.False(restore.CanUndo);
+    }
+
+    [Fact]
+    public async Task QueueDelete_BackupFails_FileStays()
+    {
+        var path = OnPen("kniha.bnl", Data(1));
+        var store = Store(_ => 10);
+        await using var queue = new TransferQueue(new LocalDownloader(_dir, []), new PenWriter(), store);
+
+        var job = await Finished(queue.EnqueueDelete(_drive, new PenFileRef("kniha.bnl", "Kniha"), 1)!);
+
+        Assert.Equal(TransferError.NoSpaceLocal, job.Error);
+        Assert.True(File.Exists(path));
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
+    public async Task Update_WritesNewThenReplacesOld()
+    {
+        var oldData = Data(1);
+        var newData = Data(2);
+        OnPen("kniha-v1.bnl", oldData);
+        var (queue, store, _) = Queue(new() { ["kniha-v2.bnl"] = newData });
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha-v2.bnl", newData), _drive,
+            [new PenFileRef("kniha-v1.bnl", "Kniha")])!);
+
+        Assert.Equal(TransferState.Done, job.State);
+        Assert.Equal(["kniha-v2.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName));
+        var backup = Assert.Single(store.List());
+        Assert.Equal((BackupReason.Replaced, Sha(oldData)), (backup.Reason, backup.Sha256));
+        Assert.True(job.CanUndo);
+    }
+
+    [Fact]
+    public async Task Update_WriteFails_OldVersionStays()
+    {
+        var oldData = Data(1);
+        OnPen("kniha-v1.bnl", oldData);
+        var (queue, store, downloader) = Queue(new() { ["kniha-v2.bnl"] = Data(2) });
+        await using var _q = queue;
+        downloader.Fail = true;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha-v2.bnl", Data(2)), _drive,
+            [new PenFileRef("kniha-v1.bnl", "Kniha")])!);
+
+        Assert.Equal(TransferError.Download, job.Error);
+        Assert.Equal(oldData, File.ReadAllBytes(Path.Combine(_pen, "kniha-v1.bnl")));
+        Assert.Empty(store.List());
+    }
+
+    [Fact]
+    public async Task Update_SameName_ReplacesInPlace()
+    {
+        var newData = Data(2);
+        OnPen("kniha.bnl", Data(1));
+        var (queue, store, _) = Queue(new() { ["kniha.bnl"] = newData });
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", newData), _drive,
+            [new PenFileRef("kniha.bnl", "Kniha")])!);
+
+        Assert.Equal(TransferState.Done, job.State);
+        Assert.Equal(newData, File.ReadAllBytes(Path.Combine(_pen, "kniha.bnl")));
+        Assert.Single(store.List());
+    }
+
+    [Fact]
+    public async Task Update_SameName_WriteFails_RestoresOldVersion()
+    {
+        var oldData = Data(1);
+        OnPen("kniha.bnl", oldData);
+        var (queue, store, downloader) = Queue(new() { ["kniha.bnl"] = Data(2) });
+        await using var _q = queue;
+        downloader.Fail = true;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha.bnl", Data(2)), _drive,
+            [new PenFileRef("kniha.bnl", "Kniha")])!);
+
+        Assert.Equal(TransferState.Failed, job.State);
+        Assert.Equal(oldData, File.ReadAllBytes(Path.Combine(_pen, "kniha.bnl")));
+        Assert.Single(store.List()); // the backup stays available
+        Assert.False(job.CanUndo);
+    }
+
+    [Fact]
+    public async Task Update_NoRoomForBoth_RemovesOldFirst()
+    {
+        var newData = Data(2);
+        var oldPath = OnPen("kniha-v1.bnl", Data(1));
+        // The pen only has room for the new version once the old one is gone.
+        var (queue, _, _) = Queue(new() { ["kniha-v2.bnl"] = newData }, _ => File.Exists(oldPath) ? 0 : long.MaxValue);
+        await using var _q = queue;
+
+        var job = await Finished(queue.Enqueue(BookWith("kniha-v2.bnl", newData), _drive,
+            [new PenFileRef("kniha-v1.bnl", "Kniha")])!);
+
+        Assert.Equal(TransferState.Done, job.State);
+        Assert.Equal(["kniha-v2.bnl"], Directory.GetFiles(_pen).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Restore_AlreadyPresent_Conflict_AndDamagedBackup()
+    {
+        var data = Data(1);
+        OnPen("kniha.bnl", data);
+        var (queue, store, _) = Queue();
+        await using var _q = queue;
+        var backup = await store.CreateAsync(_pen, "kniha.bnl", Deleted, null, CancellationToken.None);
+
+        var same = await Finished(queue.EnqueueRestore(_drive, backup)!);
+        Assert.True(same.AlreadyPresent);
+
+        OnPen("kniha.bnl", Data(2));
+        var conflict = await Finished(queue.EnqueueRestore(_drive, backup)!);
+        Assert.Equal(TransferError.NameConflict, conflict.Error);
+
+        File.Delete(Path.Combine(_pen, "kniha.bnl"));
+        File.WriteAllBytes(store.PathOf(backup), Data(3, data.Length));
+        var damaged = await Finished(queue.EnqueueRestore(_drive, backup)!);
+        Assert.Equal(TransferError.Checksum, damaged.Error);
+        Assert.False(File.Exists(Path.Combine(_pen, "kniha.bnl")));
+    }
+
+    [Fact]
+    public async Task QueueWithoutBackups_RefusesDelete()
+    {
+        await using var queue = new TransferQueue(new LocalDownloader(_dir, []), new PenWriter());
+        Assert.Throws<InvalidOperationException>(() =>
+            queue.EnqueueDelete(_drive, new PenFileRef("a.bnl", "A"), 1));
+    }
+
+    // --- Which older files an update replaces --------------------------------------------------
+
+    [Fact]
+    public void ReplaceableOlderFiles_SameFileUnderSeveralBooks_CountsAsOne()
+    {
+        static BookFile Shared() => new() { FileName = "pohadkove-uceni_2951.bnl", Url = "https://example.test/p", Sha256 = "aa" };
+        static Book B(string id, BookFile file) => new() { Id = id, Title = id, PageUrl = "https://example.test/" + id, Files = [file] };
+        var book = B("pohadkove-uceni", Shared());
+        var bundle = B("albi-tuzka-a-pohadkove-uceni", Shared());
+        var other = B("jina-kniha", new BookFile { FileName = "jina.bnl", Url = "https://example.test/j", Sha256 = "bb" });
+        var old = new PenFile("Pohadkove uceni.bnl", 1, DateTimeOffset.UnixEpoch);
+        var mixed = new PenFile("mixed.bnl", 1, DateTimeOffset.UnixEpoch);
+
+        var result = PenCatalogMatcher.ReplaceableOlderFiles(
+        [
+            new PenFileMatch(old, MatchKind.Older, [bundle, book]),
+            new PenFileMatch(mixed, MatchKind.Older, [book, other]),
+        ]);
+
+        Assert.Equal(["Pohadkove uceni.bnl"], result["pohadkove-uceni"].Select(f => f.Name));
+        Assert.Equal(["Pohadkove uceni.bnl"], result["albi-tuzka-a-pohadkove-uceni"].Select(f => f.Name));
+        Assert.False(result.ContainsKey("jina-kniha"));
+    }
+
+    [Fact]
+    public void ReplaceableOlderFiles_OnlyUnambiguousOlderVersions()
+    {
+        static Book B(string id) => new() { Id = id, Title = id, PageUrl = "https://example.test/" + id, Files = [] };
+        static PenFile F(string name) => new(name, 1, DateTimeOffset.UnixEpoch);
+        PenFileMatch[] matches =
+        [
+            new(F("a-old.bnl"), MatchKind.Older, [B("a")]),
+            new(F("a-older.bnl"), MatchKind.Older, [B("a")], Duplicate: true),
+            new(F("maybe.bnl"), MatchKind.Older, [B("b"), B("c")]),
+            new(F("b.bnl"), MatchKind.Current, [B("b")]),
+            new(F("x.bnl"), MatchKind.Unknown, []),
+        ];
+
+        var result = PenCatalogMatcher.ReplaceableOlderFiles(matches);
+
+        Assert.Equal(["a"], result.Keys);
+        Assert.Equal(["a-old.bnl", "a-older.bnl"], result["a"].Select(f => f.Name));
+    }
+}

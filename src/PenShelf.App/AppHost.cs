@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using PenShelf.App.Services;
 using PenShelf.App.ViewModels;
 using PenShelf.Core;
+using PenShelf.Core.Backups;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
 using PenShelf.Core.Library;
@@ -25,6 +26,9 @@ public sealed record AppHostOptions(
         CatalogClient.ResolveUrl(),
         TimeSpan.FromSeconds(2));
 
+    /// <summary>Clock for the backup retention; tests move it forward.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>Opens book pages; null uses the system browser through the main window.</summary>
     public IUrlLauncher? UrlLauncher { get; init; }
 }
@@ -43,7 +47,8 @@ public sealed class AppHost : IAsyncDisposable
 
         var covers = new CoverCache(_http, options.Paths);
         var launcher = options.UrlLauncher ?? new AvaloniaUrlLauncher(mainWindow);
-        _transfers = new TransferQueue(new BookStore(_http, options.Paths), new PenWriter());
+        Backups = new BackupStore(options.Paths, options.Time);
+        _transfers = new TransferQueue(new BookStore(_http, options.Paths), new PenWriter(), Backups);
 
         // The catalog offers "Upload to pen", the pen panel decides; the proxy breaks the construction cycle.
         var uploadTarget = new UploadTargetProxy();
@@ -51,15 +56,17 @@ public sealed class AppHost : IAsyncDisposable
             new CatalogClient(_http, options.Paths, options.CatalogUrl), covers, launcher, uploadTarget);
 
         Watcher = new PenWatcher(options.Drives, options.PenPollInterval);
-        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers);
+        var overlay = new OverlayHost();
+        Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay);
         uploadTarget.Inner = Pen;
 
-        MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers));
+        MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay);
     }
 
     public CatalogViewModel Catalog { get; }
     public PenViewModel Pen { get; }
     public PenWatcher Watcher { get; }
+    public BackupStore Backups { get; }
     public MainWindowViewModel MainViewModel { get; }
 
     /// <param name="mainWindow">Resolved lazily: the window is usually created after the host.</param>
@@ -68,6 +75,12 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>Loads the catalog and starts watching for pens.</summary>
     public Task StartAsync()
     {
+        // Retention cleanup off the UI thread; a damaged backup folder must not stop the app from starting.
+        _ = Task.Run(() =>
+        {
+            try { Backups.Prune(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        });
         Watcher.Start();
         return Catalog.InitializeAsync();
     }

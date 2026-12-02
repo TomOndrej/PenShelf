@@ -18,4 +18,6 @@ public sealed class AppPaths(string root)
     public string CoversDirectory => Path.Combine(Root, "covers");
     /// <summary>Downloaded book files, named by their SHA-256 so one download serves every pen.</summary>
     public string BooksDirectory => Path.Combine(Root, "books");
+    /// <summary>Verified copies of files deleted from or replaced on a pen (see <c>BackupStore</c>).</summary>
+    public string BackupsDirectory => Path.Combine(Root, "backups");
 }
