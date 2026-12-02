@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>PenShelf – library for the Albi pen</value></data>
+  <data name="CatalogHeader" xml:space="preserve"><value>Book catalog</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search by title, number or file</value></data>
+  <data name="RefreshButton" xml:space="preserve"><value>Refresh</value></data>
+  <data name="BookNumber" xml:space="preserve"><value>No. {0}</value></data>
+  <data name="BooksCount" xml:space="preserve"><value>Books: {0}</value></data>
+  <data name="BooksFiltered" xml:space="preserve"><value>Showing {0} of {1}</value></data>
+  <data name="CatalogChecked" xml:space="preserve"><value>catalog checked {0:d}</value></data>
+  <data name="StatusOnline" xml:space="preserve"><value>online</value></data>
+  <data name="StatusOffline" xml:space="preserve"><value>offline – saved copy</value></data>
+  <data name="StatusLoading" xml:space="preserve"><value>Loading catalog…</value></data>
+  <data name="ErrorNoCatalog" xml:space="preserve"><value>The catalog could not be loaded and there is no saved copy on this computer. Check your internet connection and try Refresh.</value></data>
+  <data name="NoResults" xml:space="preserve"><value>No matches</value></data>
+  <data name="PenPanelTitle" xml:space="preserve"><value>Pen</value></data>
+  <data name="PenPanelPlaceholder" xml:space="preserve"><value>Coming soon</value></data>
+</root>

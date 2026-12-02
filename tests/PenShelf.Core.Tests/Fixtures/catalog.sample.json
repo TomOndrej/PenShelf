@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-02T09:41:40+00:00",
+  "checkedAt": "2026-12-02T09:46:49+00:00",
+  "source": "https://www.kouzelnecteni.cz",
+  "books": [
+    {
+      "id": "doprava",
+      "title": "Doprava",
+      "number": null,
+      "pageUrl": "https://www.kouzelnecteni.cz/doprava",
+      "pageLastmod": "2025-10-31T12:16:54+00:00",
+      "coverUrl": "https://www.kouzelnecteni.cz/ver/1749106815206/file/edee/2025/06/76131.jpg",
+      "imageUrls": [
+        "https://www.kouzelnecteni.cz/ver/1749106835092/file/edee/2025/06/76131_5.jpg",
+        "https://www.kouzelnecteni.cz/ver/1749106834015/file/edee/2025/06/76131_4.jpg",
+        "https://www.kouzelnecteni.cz/ver/1749106832554/file/edee/2025/06/76131_3.jpg",
+        "https://www.kouzelnecteni.cz/ver/1749106831063/file/edee/2025/06/76131_2.jpg",
+        "https://www.kouzelnecteni.cz/ver/1749106830255/file/edee/2025/06/76131_1.jpg"
+      ],
+      "files": [
+        {
+          "fileName": "doprava.bnl",
+          "url": "https://albidownload.eu/file/edee/2024/12/doprava.bnl",
+          "altUrls": [],
+          "size": 208258560,
+          "sha256": "ae5fa7117ca2360105f2bef52be47646a098274e4f493bfb0193ee5a55fb5d31",
+          "headSha256": "259e8380bab3abd352d4813cf2a10726853f039bcd28b1712f1de4c3c1b24314"
+        }
+      ]
+    },
+    {
+      "id": "velka-kniha-her",
+      "title": "Velká kniha her",
+      "number": "3810",
+      "pageUrl": "https://www.kouzelnecteni.cz/velka-kniha-her",
+      "pageLastmod": "2026-09-03T05:50:58+00:00",
+      "coverUrl": "https://www.kouzelnecteni.cz/ver/1730729981449/file/edee/2024/11/66176.jpg",
+      "imageUrls": [
+        "https://www.kouzelnecteni.cz/ver/1730729994658/file/edee/2024/11/66176_5.jpg",
+        "https://www.kouzelnecteni.cz/ver/1730729993082/file/edee/2024/11/66176_4.jpg",
+        "https://www.kouzelnecteni.cz/ver/1730729992293/file/edee/2024/11/66176_3.jpg",
+        "https://www.kouzelnecteni.cz/ver/1730729991550/file/edee/2024/11/66176_2.jpg",
+        "https://www.kouzelnecteni.cz/ver/1730729990952/file/edee/2024/11/66176_1.jpg"
+      ],
+      "files": [
+        {
+          "fileName": "velka-kniha-her_3810.bnl",
+          "url": "https://albidownload.eu/file/edee/2026/09/velka-kniha-her_3810.bnl",
+          "altUrls": [],
+          "size": 100233728,
+          "sha256": "6bc10950565df945659c4cab868a617d68c7fd4984194f590a9de85309933cb0",
+          "headSha256": "9f558fcf1130fe9bfebc43bb78e72fac8401f172e8d47b4b3e03c646ad2e2977"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PenShelf.App.Localization;
+using PenShelf.Core;
+using PenShelf.Core.Catalog;
+using PenShelf.Core.Images;
+
+namespace PenShelf.App.ViewModels;
+
+public sealed partial class CatalogViewModel(CatalogClient client, CoverCache covers) : ObservableObject
+{
+    private List<BookItemViewModel> _all = [];
+    private BookCatalog? _catalog;
+    private bool _offline;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BookItemViewModel> Books { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string StatusText { get; private set; } = Loc.Get("StatusLoading");
+
+    [ObservableProperty]
+    public partial string? ErrorText { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    public partial bool IsBusy { get; private set; }
+
+    public bool HasNoResults => _all.Count > 0 && Books.Count == 0;
+
+    /// <summary>Shows the saved catalog immediately, then refreshes it from the internet.</summary>
+    public async Task InitializeAsync()
+    {
+        var cached = await client.LoadCachedAsync();
+        if (cached is not null) Show(cached, offline: false);
+        await RefreshAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRefresh))]
+    private async Task RefreshAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var result = await client.RefreshAsync();
+            if (result.Catalog is null)
+            {
+                ErrorText = Loc.Get("ErrorNoCatalog");
+                StatusText = "";
+                return;
+            }
+            ErrorText = null;
+            Show(result.Catalog, offline: result.Status == RefreshStatus.Offline);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanRefresh() => !IsBusy;
+
+    partial void OnSearchQueryChanged(string value) => ApplyFilter();
+
+    private void Show(BookCatalog catalog, bool offline)
+    {
+        _offline = offline;
+        // GeneratedAt changes whenever the catalog content changes; keep the rows (and their loaded covers) otherwise.
+        if (_catalog is null || _catalog.GeneratedAt != catalog.GeneratedAt)
+        {
+            _catalog = catalog;
+            var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
+            _all = catalog.Books
+                .OrderBy(b => b.Title, comparer)
+                .Select(b => new BookItemViewModel(b, covers))
+                .ToList();
+        }
+        else
+        {
+            _catalog = catalog; // same content, possibly newer CheckedAt
+        }
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        Books = string.IsNullOrWhiteSpace(SearchQuery)
+            ? _all
+            : _all.Where(b => SearchText.Matches(b.SearchKey, SearchQuery)).ToList();
+        OnPropertyChanged(nameof(HasNoResults));
+        UpdateStatus();
+    }
+
+    private void UpdateStatus()
+    {
+        if (_catalog is null) return;
+        var count = Books.Count == _all.Count
+            ? Loc.Format("BooksCount", _all.Count)
+            : Loc.Format("BooksFiltered", Books.Count, _all.Count);
+        var checkedAt = Loc.Format("CatalogChecked", _catalog.CheckedAt.ToLocalTime().DateTime);
+        var state = Loc.Get(_offline ? "StatusOffline" : "StatusOnline");
+        StatusText = $"{count} · {checkedAt} · {state}";
+    }
+}

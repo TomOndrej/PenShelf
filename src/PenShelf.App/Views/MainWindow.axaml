@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PenShelf.App.ViewModels"
+        xmlns:views="using:PenShelf.App.Views"
+        xmlns:loc="using:PenShelf.App.Localization"
+        x:Class="PenShelf.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{loc:Tr AppTitle}"
+        Width="1100" Height="720" MinWidth="640" MinHeight="400"
+        WindowStartupLocation="CenterScreen">
+  <Grid ColumnDefinitions="2*,Auto,3*">
+    <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
+
+    <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" />
+
+    <Border Grid.Column="2" Padding="16">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold"
+                   Text="{loc:Tr PenPanelTitle}" />
+        <TextBlock Text="{loc:Tr PenPanelPlaceholder}" Opacity="0.6"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

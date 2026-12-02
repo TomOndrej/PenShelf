@@ -1,0 +1,19 @@
+namespace PenShelf.Core;
+
+/// <summary>Locations of the files the application keeps between runs.</summary>
+public sealed class AppPaths(string root)
+{
+    /// <summary>
+    /// Per-user data folder: %LOCALAPPDATA%\PenShelf on Windows,
+    /// ~/Library/Application Support/PenShelf on macOS, ~/.local/share/PenShelf on Linux.
+    /// </summary>
+    public static AppPaths Default { get; } = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolderOption.Create),
+        "PenShelf"));
+
+    public string Root { get; } = root;
+    public string CatalogFile => Path.Combine(Root, "catalog.json");
+    public string CatalogEtagFile => Path.Combine(Root, "catalog.etag");
+    public string CoversDirectory => Path.Combine(Root, "covers");
+}

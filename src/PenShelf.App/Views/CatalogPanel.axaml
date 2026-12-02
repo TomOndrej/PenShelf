@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.CatalogPanel"
+             x:DataType="vm:CatalogViewModel">
+  <DockPanel Margin="16,16,8,8">
+    <!-- Header: title + refresh -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+      <TextBlock Text="{loc:Tr CatalogHeader}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}" />
+    </Grid>
+
+    <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
+             Text="{Binding SearchQuery}"
+             PlaceholderText="{loc:Tr SearchPlaceholder}" />
+
+    <!-- Status line -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="60" Margin="0,0,8,0" />
+      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+    </Grid>
+
+    <Panel>
+      <ListBox ItemsSource="{Binding Books}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BookItemViewModel">
+            <Grid ColumnDefinitions="48,*" Margin="0,2">
+              <Border Width="48" Height="48" CornerRadius="4" ClipToBounds="True" Background="#22808080">
+                <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+              </Border>
+              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <TextBlock Text="{loc:Tr NoResults}" IsVisible="{Binding HasNoResults}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
+
+      <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 TextWrapping="Wrap" MaxWidth="360"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Panel>
+  </DockPanel>
+</UserControl>
