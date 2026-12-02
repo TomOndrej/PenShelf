@@ -2,29 +2,37 @@
 
 [English](README.md) | **Čeština**
 
-Desktopová aplikace pro správu knížek v Albi tužce. Umí procházet katalog dostupných knížek a později je i nahrávat do tužky ve dvoupanelovém okně ve stylu Total Commanderu.
+Desktopová aplikace pro správu knížek v Albi tužce. Ve dvoupanelovém okně ve stylu Total Commanderu ukazuje vlevo katalog dostupných knížek a vpravo obsah připojené tužky.
 
 > Neoficiální projekt, nemá nic společného se společností Albi.
 
-## Stav
+## Co umí
 
-Zatím jen první kostra. Levý panel zobrazuje katalog knížek z [albi-katalog](https://github.com/TomOndrej/albi-katalog) s obálkami a vyhledáváním. Pravý panel pro tužku je zatím jen zástupný.
+- **Katalog**: knížky z [albi-katalog](https://github.com/TomOndrej/albi-katalog) s obálkami, vyhledáváním a štítkem, jestli je knížka ve vybrané tužce (není v tužce, starší verze, v tužce, ve frontě).
+- **Tužka**: rozpozná připojené tužky (i víc najednou), ukáže volné místo a knížky v tužce a spáruje je s katalogem (aktuální, starší verze, neznámá, duplicita).
+- **Nahrávání**: stáhne knížku (ověřenou přes SHA-256, uloží si ji v počítači) a nahraje ji do tužky s kontrolou. Nahrávání jde postupně přes frontu.
+- **Aktualizace a mazání**: aktualizace nahradí starší verzi knížky v tužce, mazání se nejdřív zeptá. Každý soubor, který z tužky zmizí, se předtím uloží do ověřené zálohy v počítači. Jde to hned vrátit zpět nebo 30 dní obnovit z okna Zálohy.
+- **Filtry**: vyhledávání a klikací štítky v obou panelech.
+- Rozhraní česky a anglicky, s uloženým katalogem funguje i offline.
 
 ## Technologie
 
 - .NET 11, [Avalonia](https://avaloniaui.net/) 12 (zatím Windows, později macOS a Linux), CommunityToolkit.Mvvm
-- `src/PenShelf.Core`: logika nezávislá na UI (stažení katalogu a uložená kopie pro offline, cache obálek, vyhledávání)
+- `src/PenShelf.Core`: logika nezávislá na UI (katalog a jeho kopie pro offline, rozpoznání tužky, párování, nahrávání, zálohy)
 - `src/PenShelf.App`: rozhraní v Avalonii
-- `tests/PenShelf.Core.Tests`: testy (xUnit)
+- `tests/PenShelf.Core.Tests`: unit testy jádra
+- `tests/PenShelf.App.UnitTests`: unit testy logiky aplikace
+- `tests/PenShelf.App.UiTests`: klikací testy hlavního okna bez zobrazení (Avalonia.Headless)
 
 ## Spuštění
 
 ```
 dotnet run --project src/PenShelf.App            # české rozhraní (výchozí)
 dotnet run --project src/PenShelf.App -- --lang en
+dotnet test                                       # všechny testy
 ```
 
-Katalog a obálky se ukládají do uživatelské složky s daty (`%LOCALAPPDATA%\PenShelf` ve Windows), takže aplikace funguje i offline. Proměnnou `PENSHELF_CATALOG_URL` lze změnit adresu katalogu.
+Katalog, obálky, stažené knížky a zálohy se ukládají do uživatelské složky s daty (`%LOCALAPPDATA%\PenShelf` ve Windows), takže aplikace funguje i offline. Proměnnou `PENSHELF_CATALOG_URL` lze změnit adresu katalogu.
 
 ## Licence
 
