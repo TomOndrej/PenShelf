@@ -13,13 +13,6 @@
 
     <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" />
 
-    <Border Grid.Column="2" Padding="16">
-      <DockPanel>
-        <TextBlock DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold"
-                   Text="{loc:Tr PenPanelTitle}" />
-        <TextBlock Text="{loc:Tr PenPanelPlaceholder}" Opacity="0.6"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-      </DockPanel>
-    </Border>
+    <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
   </Grid>
 </Window>

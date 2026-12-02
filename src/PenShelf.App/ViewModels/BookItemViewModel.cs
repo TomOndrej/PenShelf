@@ -21,7 +21,7 @@ public sealed class BookItemViewModel : ObservableObject
         Book = book;
         _covers = covers;
 
-        var size = $"{book.TotalSize / (1024.0 * 1024.0):0} MB";
+        var size = SizeFormat.Rounded(book.TotalSize, System.Globalization.CultureInfo.CurrentCulture);
         Details = book.Number is null ? size : $"{Loc.Format("BookNumber", book.Number)} · {size}";
         SearchKey = SearchText.Normalize(string.Join(' ',
             new[] { book.Title, book.Number }.Concat(book.Files.Select(f => f.FileName))));

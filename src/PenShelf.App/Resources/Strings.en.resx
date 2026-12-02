@@ -18,5 +18,11 @@
   <data name="ErrorNoCatalog" xml:space="preserve"><value>The catalog could not be loaded and there is no saved copy on this computer. Check your internet connection and try Refresh.</value></data>
   <data name="NoResults" xml:space="preserve"><value>No matches</value></data>
   <data name="PenPanelTitle" xml:space="preserve"><value>Pen</value></data>
-  <data name="PenPanelPlaceholder" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="PenNotConnected" xml:space="preserve"><value>Connect the Albi pen to this computer</value></data>
+  <data name="PenLoading" xml:space="preserve"><value>Reading pen contents…</value></data>
+  <data name="PenDisconnected" xml:space="preserve"><value>The pen was disconnected. Connect it again.</value></data>
+  <data name="PenFreeSpace" xml:space="preserve"><value>{0} free of {1}</value></data>
+  <data name="PenFilesSummary" xml:space="preserve"><value>Files: {0} · {1}</value></data>
+  <data name="PenUpdatePending" xml:space="preserve"><value>firmware update pending</value></data>
+  <data name="PenNoBooks" xml:space="preserve"><value>There are no books on the pen</value></data>
 </root>

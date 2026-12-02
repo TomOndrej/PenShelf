@@ -6,6 +6,7 @@ using PenShelf.App.Views;
 using PenShelf.Core;
 using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
+using PenShelf.Core.Pen;
 
 namespace PenShelf.App;
 
@@ -27,9 +28,17 @@ public partial class App : Application
                 new CatalogClient(_http, paths, CatalogClient.ResolveUrl()),
                 new CoverCache(_http, paths));
 
-            desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel(catalog) };
-            desktop.Exit += (_, _) => _http.Dispose();
+            var watcher = new PenWatcher(new SystemDriveProvider(), TimeSpan.FromSeconds(2));
+            var pen = new PenViewModel(watcher);
+
+            desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel(catalog, pen) };
+            desktop.Exit += (_, _) =>
+            {
+                watcher.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                _http.Dispose();
+            };
             _ = catalog.InitializeAsync();
+            watcher.Start();
         }
 
         base.OnFrameworkInitializationCompleted();

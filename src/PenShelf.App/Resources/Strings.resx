@@ -18,5 +18,11 @@
   <data name="ErrorNoCatalog" xml:space="preserve"><value>Katalog se nepodařilo načíst a v počítači není uložená žádná kopie. Zkontrolujte připojení k internetu a zkuste Obnovit.</value></data>
   <data name="NoResults" xml:space="preserve"><value>Nic nenalezeno</value></data>
   <data name="PenPanelTitle" xml:space="preserve"><value>Tužka</value></data>
-  <data name="PenPanelPlaceholder" xml:space="preserve"><value>Připravujeme</value></data>
+  <data name="PenNotConnected" xml:space="preserve"><value>Připojte Albi tužku k počítači</value></data>
+  <data name="PenLoading" xml:space="preserve"><value>Načítám obsah tužky…</value></data>
+  <data name="PenDisconnected" xml:space="preserve"><value>Tužka se odpojila. Připojte ji znovu.</value></data>
+  <data name="PenFreeSpace" xml:space="preserve"><value>Volné {0} z {1}</value></data>
+  <data name="PenFilesSummary" xml:space="preserve"><value>Souborů: {0} · {1}</value></data>
+  <data name="PenUpdatePending" xml:space="preserve"><value>čeká aktualizace firmwaru</value></data>
+  <data name="PenNoBooks" xml:space="preserve"><value>V tužce nejsou žádné knížky</value></data>
 </root>
