@@ -1,0 +1,208 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using PenShelf.App.Localization;
+using PenShelf.App.Tests.Fakes;
+using PenShelf.App.ViewModels;
+using PenShelf.App.Views;
+using PenShelf.Core;
+
+namespace PenShelf.App.Tests;
+
+/// <summary>
+/// The real main window on fake network, disk and drives, plus helpers that click and read it like a user would.
+/// </summary>
+public sealed class UiSession : IAsyncDisposable
+{
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(15);
+
+    private readonly string _root;
+    private readonly string _testName;
+
+    private UiSession(string testName, string language, double width)
+    {
+        _testName = testName;
+        Loc.ApplyCulture(["--lang", language]);
+        _root = Path.Combine(AppContext.BaseDirectory, "ui-tmp", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+
+        Catalog = new TestCatalog();
+        Server = new FakeServer(Catalog);
+        Host = AppHost.Create(
+            new AppHostOptions(Server, new AppPaths(Path.Combine(_root, "appdata")), Drives,
+                new Uri(TestCatalog.Url), PenPollInterval: TimeSpan.FromHours(1))
+            {
+                UrlLauncher = Launcher,
+            },
+            () => Window);
+        Window = new MainWindow { DataContext = Host.MainViewModel, Width = width, Height = 720 };
+    }
+
+    public TestCatalog Catalog { get; }
+    public FakeServer Server { get; }
+    public FakeDriveProvider Drives { get; } = new();
+    public RecordingUrlLauncher Launcher { get; } = new();
+    public AppHost Host { get; }
+    public MainWindow Window { get; }
+
+    /// <summary>Opens the window and waits until the catalog is shown.</summary>
+    public static async Task<UiSession> StartAsync(string testName, string language = "cs", double width = 1100)
+    {
+        var session = new UiSession(testName, language, width);
+        session.Window.Show();
+        await session.Host.StartAsync();
+        await session.WaitUntil(() => session.CatalogRows().Count == session.Catalog.Books.Count, "catalog rows shown");
+        return session;
+    }
+
+    // ---- pens ----
+
+    public FakePen NewPen(string name) => new(Path.Combine(_root, name));
+
+    public async Task ConnectAsync(FakePen pen)
+    {
+        Drives.Connect(pen);
+        await Host.Watcher.CheckNowAsync();
+    }
+
+    public async Task DisconnectAsync(FakePen pen)
+    {
+        Drives.Disconnect(pen);
+        await Host.Watcher.CheckNowAsync();
+    }
+
+    // ---- finding things on screen ----
+
+    public T Single<T>() where T : Visual => Window.GetVisualDescendants().OfType<T>().Single();
+
+    /// <summary>Visible controls of a type, including those in popups (context menus, drop-downs, tooltips).</summary>
+    public IEnumerable<T> Visible<T>() where T : Visual =>
+        Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible);
+
+    public TextBox SearchBox => Single<CatalogPanel>().GetVisualDescendants().OfType<TextBox>().First();
+
+    public ListBox CatalogList => Single<CatalogPanel>().GetVisualDescendants().OfType<ListBox>().First();
+    public ListBox PenList => Single<PenPanel>().GetVisualDescendants().OfType<ListBox>().First();
+
+    public IReadOnlyList<ListBoxItem> CatalogRows() => Rows(CatalogList);
+    public IReadOnlyList<ListBoxItem> PenRows() => PenList.IsEffectivelyVisible ? Rows(PenList) : [];
+
+    private static List<ListBoxItem> Rows(ListBox list) =>
+        list.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsEffectivelyVisible).ToList();
+
+    public ListBoxItem CatalogRow(string title) =>
+        CatalogRows().Single(r => r.DataContext is BookItemViewModel b && b.Title == title);
+
+    public ListBoxItem PenRow(string fileName) =>
+        PenRows().Single(r => r.DataContext is PenFileViewModel f && f.File.Name == fileName);
+
+    /// <summary>Text of the visible state badge in a row, or null when the row shows none.</summary>
+    public static string? Badge(Control row) =>
+        row.GetVisualDescendants().OfType<Border>()
+            .Where(b => b.Classes.Contains("badge") && b.IsEffectivelyVisible)
+            .Select(b => b.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text)
+            .SingleOrDefault();
+
+    public string? CatalogBadge(string title) => Badge(CatalogRow(title));
+
+    /// <summary>Whether a visible text element shows exactly this text.</summary>
+    public bool ShowsText(string text) =>
+        Window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+
+    public bool ShowsTextStartingWith(string prefix) =>
+        Window.GetVisualDescendants().OfType<TextBlock>()
+            .Any(t => t.IsEffectivelyVisible && t.Text?.StartsWith(prefix, StringComparison.Ordinal) == true);
+
+    // ---- input ----
+
+    private Point CenterOf(Visual control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)
+        ?? throw new InvalidOperationException($"{control} is not in the window.");
+
+    public void Hover(Visual control) => Window.MouseMove(CenterOf(control));
+
+    public void Click(Visual control, MouseButton button = MouseButton.Left)
+    {
+        var point = CenterOf(control);
+        Window.MouseMove(point);
+        Window.MouseDown(point, button);
+        Window.MouseUp(point, button);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public void PressKey(Key key, PhysicalKey physical)
+    {
+        Window.KeyPress(key, RawInputModifiers.None, physical, null);
+        Window.KeyRelease(key, RawInputModifiers.None, physical, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    public void Type(string text)
+    {
+        Window.KeyTextInput(text);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Right-clicks the row and returns the items of its context menu once it is open.</summary>
+    public async Task<IReadOnlyList<MenuItem>> OpenContextMenuAsync(Control row)
+    {
+        Click(row, MouseButton.Right);
+        var menu = row.GetVisualDescendants().OfType<Control>().Select(c => c.ContextMenu).First(m => m is not null)!;
+        await WaitUntil(() => menu.IsOpen, "context menu open");
+        return menu.Items.OfType<MenuItem>().ToList();
+    }
+
+    // ---- waiting and screenshots ----
+
+    /// <summary>Lets the app work (dispatcher jobs, background tasks) until the condition holds.</summary>
+    public async Task WaitUntil(Func<bool> condition, string what, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? DefaultTimeout);
+        while (true)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (condition()) return;
+            if (DateTime.UtcNow > deadline)
+            {
+                Screenshot("timeout");
+                throw new TimeoutException($"Timed out waiting for: {what}");
+            }
+            await Task.Delay(20);
+        }
+    }
+
+    /// <summary>Folder with the PNGs of the last run (uploaded by CI when a test fails).</summary>
+    public static string ScreenshotDirectory => Path.Combine(AppContext.BaseDirectory, "screenshots");
+
+    public string Screenshot(string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var frame = Window.CaptureRenderedFrame()
+                    ?? throw new InvalidOperationException("The headless window rendered no frame.");
+        Directory.CreateDirectory(ScreenshotDirectory);
+        var path = Path.Combine(ScreenshotDirectory, $"{_testName}-{name}.png");
+        frame.Save(path, PngBitmapEncoderOptions.Default);
+        return path;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Window.Close();
+        await Host.DisposeAsync();
+        Loc.ApplyCulture([]);
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A file still held by the OS; the folder is under bin/ and is recreated per run anyway.
+        }
+    }
+}

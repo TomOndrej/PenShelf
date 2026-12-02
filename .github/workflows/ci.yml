@@ -32,3 +32,11 @@ jobs:
         run: dotnet build -c Release
       - name: Test
         run: dotnet test -c Release --no-build
+      - name: Upload UI test screenshots
+        # Screenshots of the headless UI tests help to see what the window looked like when a test failed.
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots-${{ matrix.os }}
+          path: tests/PenShelf.App.Tests/bin/Release/*/screenshots/
+          if-no-files-found: ignore
