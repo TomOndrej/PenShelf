@@ -92,4 +92,21 @@
   <data name="TransferDeleteFailed" xml:space="preserve"><value>Could not delete {0}: {1}</value></data>
   <data name="TransferRestoreFailed" xml:space="preserve"><value>Could not restore {0}: {1}</value></data>
   <data name="UndoButton" xml:space="preserve"><value>Undo</value></data>
+  <data name="ReportProblemTip" xml:space="preserve"><value>Report a problem</value></data>
+  <data name="ReportTitle" xml:space="preserve"><value>Report a problem</value></data>
+  <data name="ReportText" xml:space="preserve"><value>If something does not work as it should, please open an issue on GitHub and paste the report below into it (Copy report button). The report contains the app version, the system and the latest log entries, no personal data. Nothing is sent automatically.</value></data>
+  <data name="CrashTitle" xml:space="preserve"><value>Something went wrong</value></data>
+  <data name="CrashText" xml:space="preserve"><value>PenShelf ran into an unexpected error and will quit when you close this window. You can help fix it by reporting it: copy the report below and paste it into an issue on GitHub. The report contains no personal data and nothing is sent automatically.</value></data>
+  <data name="PreviousCrashTitle" xml:space="preserve"><value>PenShelf quit unexpectedly last time</value></data>
+  <data name="PreviousCrashText" xml:space="preserve"><value>An error occurred during the last run. If you like, report it: copy the report below and paste it into an issue on GitHub. The report contains no personal data and nothing is sent automatically.</value></data>
+  <data name="ReportCopy" xml:space="preserve"><value>Copy report</value></data>
+  <data name="ReportCopied" xml:space="preserve"><value>The report is on the clipboard.</value></data>
+  <data name="ReportOnGitHub" xml:space="preserve"><value>Report on GitHub</value></data>
+  <data name="ReportOpenLogs" xml:space="preserve"><value>Open log folder</value></data>
+  <data name="QuitButton" xml:space="preserve"><value>Quit</value></data>
+  <data name="IssueWhatHappened" xml:space="preserve"><value>What happened:</value></data>
+  <data name="IssueHint" xml:space="preserve"><value>Describe what you were doing when the error appeared and what you expected to happen. This text is not shown in the issue.</value></data>
+  <data name="IssueSystem" xml:space="preserve"><value>System</value></data>
+  <data name="IssueError" xml:space="preserve"><value>Error</value></data>
+  <data name="IssueFooter" xml:space="preserve"><value>Full report: click “Copy report” in PenShelf and paste it here, or drag the log file here.</value></data>
 </root>

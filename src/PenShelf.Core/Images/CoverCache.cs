@@ -1,12 +1,15 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace PenShelf.Core.Images;
 
 /// <summary>Downloads book cover images once and keeps them on disk.</summary>
-public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurrency = 4)
+public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurrency = 4, ILogger? logger = null)
 {
+    private readonly ILogger _log = logger ?? NullLogger.Instance;
     private readonly SemaphoreSlim _gate = new(maxConcurrency);
     private readonly ConcurrentDictionary<string, Task<string?>> _pending = new(StringComparer.Ordinal);
 
@@ -44,6 +47,7 @@ public sealed class CoverCache(HttpClient http, AppPaths paths, int maxConcurren
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
             // A missing cover is not an error worth surfacing; the row shows a placeholder instead.
+            _log.LogDebug(ex, "Cover {Url} could not be downloaded", url);
             return null;
         }
         finally

@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.Core.Pen;
 using PenShelf.Core.Transfers;
 
@@ -48,10 +50,13 @@ public sealed class BackupStore
     private readonly TimeProvider _time;
     private readonly Func<string, long?> _freeSpace;
     private readonly Lock _lock = new();
+    private readonly ILogger _log;
     private List<BackupEntry>? _entries;
 
-    public BackupStore(AppPaths paths, TimeProvider? time = null, Func<string, long?>? freeSpace = null)
+    public BackupStore(AppPaths paths, TimeProvider? time = null, Func<string, long?>? freeSpace = null,
+        ILogger? logger = null)
     {
+        _log = logger ?? NullLogger.Instance;
         _dir = paths.BackupsDirectory;
         _indexFile = Path.Combine(_dir, "index.json");
         _time = time ?? TimeProvider.System;
@@ -180,6 +185,7 @@ public sealed class BackupStore
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
+            _log.LogWarning(ex, "Backup index is unreadable; starting with an empty list");
             _entries = [];
         }
         return _entries;

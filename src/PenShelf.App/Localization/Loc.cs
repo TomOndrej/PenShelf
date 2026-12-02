@@ -30,8 +30,11 @@ public static class Loc
         CultureInfo.CurrentUICulture = culture;
     }
 
-    public static string Get(string key) =>
-        Resources.GetString(key, CultureInfo.CurrentUICulture) ?? $"[{key}]";
+    public static string Get(string key) => Get(key, CultureInfo.CurrentUICulture);
+
+    /// <summary>A text in a given language, e.g. for output that does not follow the UI.</summary>
+    public static string Get(string key, CultureInfo culture) =>
+        Resources.GetString(key, culture) ?? $"[{key}]";
 
     public static string Format(string key, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, Get(key), args);

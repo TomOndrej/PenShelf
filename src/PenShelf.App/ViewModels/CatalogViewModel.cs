@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PenShelf.App.Localization;
@@ -38,6 +39,9 @@ public sealed partial class CatalogViewModel : ObservableObject
 
     /// <summary>Clickable labels above the list (shown once the selected pen is matched).</summary>
     public FilterChips Chips { get; }
+
+    /// <summary>The "?" button in the panel header; the main window owns the report and sets it once.</summary>
+    public ICommand? ReportProblemCommand { get; set; }
 
     [ObservableProperty]
     public partial bool HasChips { get; private set; }

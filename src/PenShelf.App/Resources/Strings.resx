@@ -92,4 +92,21 @@
   <data name="TransferDeleteFailed" xml:space="preserve"><value>Nepodařilo se smazat {0}: {1}</value></data>
   <data name="TransferRestoreFailed" xml:space="preserve"><value>Nepodařilo se obnovit {0}: {1}</value></data>
   <data name="UndoButton" xml:space="preserve"><value>Vrátit zpět</value></data>
+  <data name="ReportProblemTip" xml:space="preserve"><value>Nahlásit problém</value></data>
+  <data name="ReportTitle" xml:space="preserve"><value>Nahlásit problém</value></data>
+  <data name="ReportText" xml:space="preserve"><value>Pokud něco nefunguje, jak má, založte prosím hlášení na GitHubu a vložte do něj report níže (tlačítko Zkopírovat report). Report obsahuje verzi aplikace, systém a poslední záznamy z logu, žádné osobní údaje. Nic se neodesílá automaticky.</value></data>
+  <data name="CrashTitle" xml:space="preserve"><value>Něco se pokazilo</value></data>
+  <data name="CrashText" xml:space="preserve"><value>PenShelf narazil na neočekávanou chybu a po zavření tohoto okna se ukončí. Opravě pomůžete, když chybu nahlásíte: zkopírujte report níže a vložte ho do hlášení na GitHubu. Report neobsahuje osobní údaje a nic se neodesílá automaticky.</value></data>
+  <data name="PreviousCrashTitle" xml:space="preserve"><value>PenShelf se minule neočekávaně ukončil</value></data>
+  <data name="PreviousCrashText" xml:space="preserve"><value>Při posledním spuštění došlo k chybě. Pokud chcete, nahlaste ji: zkopírujte report níže a vložte ho do hlášení na GitHubu. Report neobsahuje osobní údaje a nic se neodesílá automaticky.</value></data>
+  <data name="ReportCopy" xml:space="preserve"><value>Zkopírovat report</value></data>
+  <data name="ReportCopied" xml:space="preserve"><value>Report je ve schránce.</value></data>
+  <data name="ReportOnGitHub" xml:space="preserve"><value>Nahlásit na GitHubu</value></data>
+  <data name="ReportOpenLogs" xml:space="preserve"><value>Otevřít složku s logy</value></data>
+  <data name="QuitButton" xml:space="preserve"><value>Ukončit</value></data>
+  <data name="IssueWhatHappened" xml:space="preserve"><value>Co se stalo:</value></data>
+  <data name="IssueHint" xml:space="preserve"><value>Popište, co jste dělali, když se chyba objevila, a co jste čekali, že se stane. Tento text se v hlášení nezobrazí.</value></data>
+  <data name="IssueSystem" xml:space="preserve"><value>Systém</value></data>
+  <data name="IssueError" xml:space="preserve"><value>Chyba</value></data>
+  <data name="IssueFooter" xml:space="preserve"><value>Celý report: v PenShelf klikněte na „Zkopírovat report“ a vložte ho sem, nebo sem přetáhněte soubor s logem.</value></data>
 </root>

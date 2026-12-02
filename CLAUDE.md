@@ -67,7 +67,10 @@ dotnet run --project src/PenShelf.App -- --lang en
 
 **UI patterns:**
 - Dialogs are overlays inside `MainWindow` (`OverlayHost`: a panel such as `BackupsViewModel`, with an optional `ConfirmDialogViewModel` on top). There are no extra OS windows, so they behave the same on every OS and in headless tests.
+  The one exception is `ProblemReportWindow` after a crash (`CrashHandler`), because the main window may be what is broken; it hosts the same `ProblemReportView` that the **?** button shows as a panel.
 - Badge and filter-chip colors are shared in `Styles/Badges.axaml`. `FilterChips.Apply` combines search with label filtering. Labels are suspended while no row has one, so a disconnect never leaves an empty list.
+
+**Diagnostics.** Core classes take an optional `ILogger` (default `NullLogger`), and `AppHost` passes them `AppHostOptions.LoggerFactory`. `AppLog` writes daily files to `AppPaths.LogsDirectory`. `CrashHandler` logs unhandled errors and saves `crash-*.txt`. `AvaloniaLogSink` adds Avalonia's own warnings and errors (e.g. broken bindings) to the same log. Nothing is sent anywhere: `ProblemReport` builds the text the user copies, with the profile folder redacted, and a pre-filled GitHub issue link. Log messages must not contain personal data.
 
 **Localization.** All texts live in `Resources/Strings.resx` (Czech) and `Strings.en.resx`, and are read through `Loc.Get/Format` in C# and `{loc:Tr Key}` in XAML. Every new key goes into both files.
 

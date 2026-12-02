@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using PenShelf.App.Diagnostics;
 using PenShelf.App.Services;
 using PenShelf.App.ViewModels;
 using PenShelf.Core;
@@ -24,13 +27,19 @@ public sealed record AppHostOptions(
         AppPaths.Default,
         new SystemDriveProvider(),
         CatalogClient.ResolveUrl(),
-        TimeSpan.FromSeconds(2));
+        TimeSpan.FromSeconds(2))
+    {
+        LoggerFactory = AppLog.Factory,
+    };
 
     /// <summary>Clock for the backup retention; tests move it forward.</summary>
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
     /// <summary>Opens book pages; null uses the system browser through the main window.</summary>
     public IUrlLauncher? UrlLauncher { get; init; }
+
+    /// <summary>Where the services write their log; nowhere by default.</summary>
+    public ILoggerFactory LoggerFactory { get; init; } = NullLoggerFactory.Instance;
 }
 
 /// <summary>Composition root: builds the view models and the background services they share.</summary>
@@ -38,6 +47,10 @@ public sealed class AppHost : IAsyncDisposable
 {
     private readonly HttpClient _http;
     private readonly TransferQueue _transfers;
+    private readonly ILogger _log;
+    private readonly OverlayHost _overlay;
+    private readonly IUrlLauncher _launcher;
+    private readonly IProblemReportShell _shell;
 
     private AppHost(AppHostOptions options, Func<TopLevel?> mainWindow)
     {
@@ -45,22 +58,30 @@ public sealed class AppHost : IAsyncDisposable
         _http.Timeout = TimeSpan.FromSeconds(30);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PenShelf/0.1");
 
-        var covers = new CoverCache(_http, options.Paths);
-        var launcher = options.UrlLauncher ?? new AvaloniaUrlLauncher(mainWindow);
-        Backups = new BackupStore(options.Paths, options.Time);
-        _transfers = new TransferQueue(new BookStore(_http, options.Paths), new PenWriter(), Backups);
+        var logs = options.LoggerFactory;
+        _log = logs.CreateLogger<AppHost>();
+        var covers = new CoverCache(_http, options.Paths, logger: logs.CreateLogger<CoverCache>());
+        var launcher = _launcher = options.UrlLauncher ?? new AvaloniaUrlLauncher(mainWindow);
+        _shell = new TopLevelShell(mainWindow);
+        Backups = new BackupStore(options.Paths, options.Time, logger: logs.CreateLogger<BackupStore>());
+        _transfers = new TransferQueue(
+            new BookStore(_http, options.Paths, logger: logs.CreateLogger<BookStore>()), new PenWriter(), Backups,
+            logs.CreateLogger<TransferQueue>());
 
         // The catalog offers "Upload to pen", the pen panel decides; the proxy breaks the construction cycle.
         var uploadTarget = new UploadTargetProxy();
         Catalog = new CatalogViewModel(
-            new CatalogClient(_http, options.Paths, options.CatalogUrl), covers, launcher, uploadTarget);
+            new CatalogClient(_http, options.Paths, options.CatalogUrl, logs.CreateLogger<CatalogClient>()),
+            covers, launcher, uploadTarget);
 
-        Watcher = new PenWatcher(options.Drives, options.PenPollInterval);
-        var overlay = new OverlayHost();
+        Watcher = new PenWatcher(options.Drives, options.PenPollInterval, logs.CreateLogger<PenWatcher>());
+        var overlay = _overlay = new OverlayHost();
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay);
         uploadTarget.Inner = Pen;
 
-        MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay);
+        MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay,
+            () => ShowProblemReport(ProblemReportKind.UserReport));
+        Catalog.ReportProblemCommand = MainViewModel.ReportProblemCommand;
     }
 
     public CatalogViewModel Catalog { get; }
@@ -72,6 +93,11 @@ public sealed class AppHost : IAsyncDisposable
     /// <param name="mainWindow">Resolved lazily: the window is usually created after the host.</param>
     public static AppHost Create(AppHostOptions options, Func<TopLevel?> mainWindow) => new(options, mainWindow);
 
+    /// <summary>Shows the problem report as a panel over the main window; a fresh report unless one is given.</summary>
+    public void ShowProblemReport(ProblemReportKind kind, string? report = null) =>
+        _overlay.ShowPanel(new ProblemReportViewModel(kind, report ?? CrashHandler.BuildReport(null),
+            ProblemReport.IssueUrl(null), AppLog.Directory, _launcher, _shell, _overlay.ClosePanel));
+
     /// <summary>Loads the catalog and starts watching for pens.</summary>
     public Task StartAsync()
     {
@@ -79,7 +105,10 @@ public sealed class AppHost : IAsyncDisposable
         _ = Task.Run(() =>
         {
             try { Backups.Prune(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning(ex, "Backup cleanup failed");
+            }
         });
         Watcher.Start();
         return Catalog.InitializeAsync();

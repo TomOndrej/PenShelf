@@ -44,6 +44,9 @@
             <DataTemplate DataType="vm:BackupsViewModel">
               <views:BackupsView />
             </DataTemplate>
+            <DataTemplate DataType="vm:ProblemReportViewModel">
+              <views:ProblemReportView />
+            </DataTemplate>
           </ContentControl.DataTemplates>
         </ContentControl>
         <Panel Background="#33000000" IsVisible="{Binding Overlay.HasDialog}">

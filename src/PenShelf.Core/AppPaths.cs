@@ -20,4 +20,6 @@ public sealed class AppPaths(string root)
     public string BooksDirectory => Path.Combine(Root, "books");
     /// <summary>Verified copies of files deleted from or replaced on a pen (see <c>BackupStore</c>).</summary>
     public string BackupsDirectory => Path.Combine(Root, "backups");
+    /// <summary>Diagnostic logs and crash reports; they stay on this computer unless the user sends them.</summary>
+    public string LogsDirectory => Path.Combine(Root, "logs");
 }
