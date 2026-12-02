@@ -12,6 +12,7 @@
   <data name="BookNumber" xml:space="preserve"><value>No. {0}</value></data>
   <data name="BooksCount" xml:space="preserve"><value>Books: {0}</value></data>
   <data name="BooksFiltered" xml:space="preserve"><value>Showing {0} of {1}</value></data>
+  <data name="FilterLabel" xml:space="preserve"><value>Filter:</value></data>
   <data name="CatalogChecked" xml:space="preserve"><value>catalog checked {0:d}</value></data>
   <data name="StatusOnline" xml:space="preserve"><value>online</value></data>
   <data name="StatusOffline" xml:space="preserve"><value>offline – saved copy</value></data>

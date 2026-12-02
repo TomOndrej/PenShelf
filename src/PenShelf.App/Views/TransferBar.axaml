@@ -5,12 +5,6 @@
              x:Class="PenShelf.App.Views.TransferBar"
              x:DataType="vm:TransferBarViewModel"
              IsVisible="{Binding IsVisible}">
-  <UserControl.Styles>
-    <Style Selector="TextBlock.error">
-      <Setter Property="Foreground" Value="#C62828" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-  </UserControl.Styles>
   <Border BorderThickness="0,1,0,0" BorderBrush="#33808080" Padding="16,8">
     <StackPanel Spacing="6">
       <!-- Running upload -->
@@ -21,7 +15,7 @@
           <Run Text="{Binding PhaseText}" />
         </TextBlock>
         <TextBlock Grid.Column="1" Text="{Binding QueueText}" IsVisible="{Binding HasQueue}"
-                   Opacity="0.7" VerticalAlignment="Center" Margin="12,0" />
+                   Classes="secondary" VerticalAlignment="Center" Margin="12,0" />
         <Button Grid.Column="2" Content="{loc:Tr TransferCancel}" Command="{Binding CancelCurrentCommand}" Margin="0,0,8,0" />
         <Button Grid.Column="3" Content="{loc:Tr TransferCancelAll}" Command="{Binding CancelAllCommand}"
                 IsVisible="{Binding HasQueue}" />

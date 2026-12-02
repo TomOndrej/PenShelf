@@ -25,7 +25,7 @@
                 VerticalAlignment="Bottom" />
       </Grid>
 
-      <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Text="{Binding Status}" Opacity="0.7" Margin="0,8,0,0"
+      <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Text="{Binding Status}" Classes="secondary" Margin="0,8,0,0"
                  IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
       <TextBox Name="ReportBox" Text="{Binding Report, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap"

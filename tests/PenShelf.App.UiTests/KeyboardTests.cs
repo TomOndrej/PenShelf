@@ -202,14 +202,14 @@ public sealed class KeyboardTests
 
         var chip = ui.Single<CatalogPanel>().GetVisualDescendants().OfType<ToggleButton>()
             .First(b => b.Classes.Contains("chip") && b.IsEffectivelyVisible);
-        var border = chip.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Chip");
-        Assert.Equal(Colors.Transparent, ((ISolidColorBrush)border.BorderBrush!).Color);
+        // The ring is the chip's own border, around the state outline (PART_Chip).
+        Assert.Equal(Colors.Transparent, ((ISolidColorBrush)chip.BorderBrush!).Color);
 
         ui.Click(ui.SearchBox);
         ui.PressKey(Key.Tab, PhysicalKey.Tab);
 
         Assert.Same(chip, ui.Focused);
-        Assert.NotEqual(Colors.Transparent, ((ISolidColorBrush)border.BorderBrush!).Color);
+        Assert.NotEqual(Colors.Transparent, ((ISolidColorBrush)chip.BorderBrush!).Color);
         ui.Screenshot("chip-focus");
     }
 }

@@ -1,25 +1,31 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
              x:Class="PenShelf.App.Views.FilterChipBar"
              x:DataType="vm:FilterChips">
   <!-- Clickable state labels with counts; several can be selected, none selected shows everything. -->
-  <ItemsControl ItemsSource="{Binding Items}">
-    <ItemsControl.ItemsPanel>
-      <ItemsPanelTemplate>
-        <WrapPanel />
-      </ItemsPanelTemplate>
-    </ItemsControl.ItemsPanel>
-    <ItemsControl.ItemTemplate>
-      <DataTemplate x:DataType="vm:FilterChipViewModel">
-        <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" IsVisible="{Binding IsVisible}"
-                      Classes.missing="{Binding IsMissing}" Classes.older="{Binding IsOlder}"
-                      Classes.current="{Binding IsCurrent}" Classes.queued="{Binding IsQueued}"
-                      Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}"
-                      AutomationProperties.Name="{Binding AccessibleName}">
-          <TextBlock Text="{Binding Text}" />
-        </ToggleButton>
-      </DataTemplate>
-    </ItemsControl.ItemTemplate>
-  </ItemsControl>
+  <DockPanel>
+    <!-- Says what the colored labels are for, before anyone tries clicking them. -->
+    <TextBlock DockPanel.Dock="Left" Text="{loc:Tr FilterLabel}" Classes="secondary" FontSize="12"
+               VerticalAlignment="Top" Margin="0,3,8,0" />
+    <ItemsControl ItemsSource="{Binding Items}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:FilterChipViewModel">
+          <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" IsVisible="{Binding IsVisible}"
+                        Classes.missing="{Binding IsMissing}" Classes.older="{Binding IsOlder}"
+                        Classes.current="{Binding IsCurrent}" Classes.queued="{Binding IsQueued}"
+                        Classes.unknown="{Binding IsUnknown}" Classes.duplicate="{Binding IsDuplicate}"
+                        AutomationProperties.Name="{Binding AccessibleName}">
+            <TextBlock Text="{Binding Text}" />
+          </ToggleButton>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </DockPanel>
 </UserControl>

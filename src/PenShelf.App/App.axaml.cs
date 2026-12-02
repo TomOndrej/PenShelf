@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.Logging;
 using PenShelf.App.Diagnostics;
+using PenShelf.App.Theming;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 
@@ -10,10 +11,16 @@ namespace PenShelf.App;
 
 public partial class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        PlaceholderContrast.Install();
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
+        ContrastTheme.Follow(this);
+
         // Headless UI tests have no desktop lifetime; they create their own AppHost and window.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
