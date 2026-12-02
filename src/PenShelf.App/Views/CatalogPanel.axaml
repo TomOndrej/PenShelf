@@ -46,9 +46,17 @@
                 </ToolTip.Tip>
                 <Image Source="{Binding Cover}" Stretch="UniformToFill" />
               </Border>
-              <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+              <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
+              <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center"
+                          Background="Transparent" ToolTip.ShowDelay="600">
+                <ToolTip.Tip>
+                  <StackPanel MaxWidth="420" Spacing="2">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                </ToolTip.Tip>
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" />
+                <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <!-- Whether the pen selected in the right panel has this book (shown once its content is matched). -->
               <Border Grid.Column="2" Classes="badge" IsVisible="{Binding HasPenBadge}"
