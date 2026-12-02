@@ -40,6 +40,11 @@
   <data name="UploadNoPen" xml:space="preserve"><value>Nahrát do tužky (žádná není připojená)</value></data>
   <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Už je v tužce</value></data>
   <data name="UploadQueued" xml:space="preserve"><value>Čeká na nahrání</value></data>
+  <data name="UploadChecking" xml:space="preserve"><value>Zjišťuji obsah tužky…</value></data>
+  <data name="BadgeNotOnPen" xml:space="preserve"><value>Není v tužce</value></data>
+  <data name="BadgeOlderOnPen" xml:space="preserve"><value>Starší v tužce</value></data>
+  <data name="BadgeOnPen" xml:space="preserve"><value>V tužce</value></data>
+  <data name="BadgeQueued" xml:space="preserve"><value>Ve frontě</value></data>
   <data name="TransferDownloading" xml:space="preserve"><value>stahuji {0} %</value></data>
   <data name="TransferCopying" xml:space="preserve"><value>nahrávám do tužky {0} %</value></data>
   <data name="TransferVerifying" xml:space="preserve"><value>ověřuji</value></data>

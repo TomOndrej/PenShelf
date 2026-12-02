@@ -6,8 +6,12 @@ public enum UploadAvailability
 {
     /// <summary>No pen selected, or its content is not loaded yet.</summary>
     NoPen,
+    /// <summary>The pen is connected but its content has not been matched with the catalog yet.</summary>
+    Checking,
     AlreadyOnPen,
     Queued,
+    /// <summary>Only an older version of the book is on the pen; uploading is allowed.</summary>
+    OlderOnPen,
     Ready,
 }
 

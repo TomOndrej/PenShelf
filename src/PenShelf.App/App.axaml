@@ -4,5 +4,6 @@
              RequestedThemeVariant="Default">
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="/Styles/Badges.axaml" />
   </Application.Styles>
 </Application>

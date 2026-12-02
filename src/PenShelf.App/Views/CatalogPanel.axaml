@@ -29,7 +29,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:BookItemViewModel">
             <!-- Transparent background so a right click anywhere in the row opens the context menu. -->
-            <Grid ColumnDefinitions="48,*" Margin="0,2" Background="Transparent">
+            <Grid ColumnDefinitions="48,*,Auto" Margin="0,2" Background="Transparent">
               <Grid.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="{Binding UploadHeader}" Command="{Binding UploadCommand}" />
@@ -46,10 +46,16 @@
                 </ToolTip.Tip>
                 <Image Source="{Binding Cover}" Stretch="UniformToFill" />
               </Border>
-              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+              <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" />
               </StackPanel>
+              <!-- Whether the pen selected in the right panel has this book (shown once its content is matched). -->
+              <Border Grid.Column="2" Classes="badge" IsVisible="{Binding HasPenBadge}"
+                      Classes.missing="{Binding IsMissing}" Classes.older="{Binding IsOlderOnPen}"
+                      Classes.current="{Binding IsOnPen}" Classes.queued="{Binding IsQueued}">
+                <TextBlock Text="{Binding PenBadgeText}" />
+              </Border>
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>

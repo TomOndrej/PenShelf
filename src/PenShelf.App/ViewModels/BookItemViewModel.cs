@@ -79,21 +79,45 @@ public sealed partial class BookItemViewModel : ObservableObject
     /// <summary>Context menu text; says why uploading is not possible when it is disabled.</summary>
     public string UploadHeader => _uploadTarget.Check(Book) switch
     {
-        UploadAvailability.Ready => Loc.Format("UploadToPen", _uploadTarget.TargetName),
+        UploadAvailability.Ready or UploadAvailability.OlderOnPen =>
+            Loc.Format("UploadToPen", _uploadTarget.TargetName),
         UploadAvailability.AlreadyOnPen => Loc.Get("UploadAlreadyOnPen"),
         UploadAvailability.Queued => Loc.Get("UploadQueued"),
+        UploadAvailability.Checking => Loc.Get("UploadChecking"),
         _ => Loc.Get("UploadNoPen"),
     };
 
     [RelayCommand(CanExecute = nameof(CanUpload))]
     private void Upload() => _uploadTarget.Upload(Book);
 
-    private bool CanUpload() => _uploadTarget.Check(Book) == UploadAvailability.Ready;
+    private bool CanUpload() => _uploadTarget.Check(Book) is UploadAvailability.Ready or UploadAvailability.OlderOnPen;
+
+    /// <summary>Badge telling whether the selected pen has this book; null without a matched pen.</summary>
+    public string? PenBadgeText => _uploadTarget.Check(Book) switch
+    {
+        UploadAvailability.Ready => Loc.Get("BadgeNotOnPen"),
+        UploadAvailability.OlderOnPen => Loc.Get("BadgeOlderOnPen"),
+        UploadAvailability.AlreadyOnPen => Loc.Get("BadgeOnPen"),
+        UploadAvailability.Queued => Loc.Get("BadgeQueued"),
+        _ => null,
+    };
+
+    public bool HasPenBadge => PenBadgeText is not null;
+    public bool IsMissing => _uploadTarget.Check(Book) == UploadAvailability.Ready;
+    public bool IsOlderOnPen => _uploadTarget.Check(Book) == UploadAvailability.OlderOnPen;
+    public bool IsOnPen => _uploadTarget.Check(Book) == UploadAvailability.AlreadyOnPen;
+    public bool IsQueued => _uploadTarget.Check(Book) == UploadAvailability.Queued;
 
     /// <summary>Called by the catalog when the selected pen, its content or the transfer queue changed.</summary>
     public void RefreshUploadState()
     {
         OnPropertyChanged(nameof(UploadHeader));
+        OnPropertyChanged(nameof(PenBadgeText));
+        OnPropertyChanged(nameof(HasPenBadge));
+        OnPropertyChanged(nameof(IsMissing));
+        OnPropertyChanged(nameof(IsOlderOnPen));
+        OnPropertyChanged(nameof(IsOnPen));
+        OnPropertyChanged(nameof(IsQueued));
         UploadCommand.NotifyCanExecuteChanged();
     }
 

@@ -31,6 +31,13 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     private string _contentStatus = "";
     private CancellationTokenSource? _matchCts;
     private HashSet<string> _currentBookIds = new(StringComparer.Ordinal);
+    private HashSet<string> _olderBookIds = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Root of the pen whose content has been matched; the book sets above belong to it. Kept while the same pen
+    /// reloads or rematches, so the catalog marks do not blink.
+    /// </summary>
+    private string? _matchedRoot;
 
     public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers, TransferQueue transfers)
     {
@@ -55,24 +62,40 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
 
     public UploadAvailability Check(Core.Catalog.Book book)
     {
-        if (SelectedPen is not { } pen || State != PenPanelState.Loaded) return UploadAvailability.NoPen;
+        if (SelectedPen is not { } pen) return UploadAvailability.NoPen;
+        if (_matchedRoot != pen.Root) return UploadAvailability.Checking;
         if (_transfers.IsPending(book.Id, pen.Root)) return UploadAvailability.Queued;
-        return _currentBookIds.Contains(book.Id) ? UploadAvailability.AlreadyOnPen : UploadAvailability.Ready;
+        if (_currentBookIds.Contains(book.Id)) return UploadAvailability.AlreadyOnPen;
+        return _olderBookIds.Contains(book.Id) ? UploadAvailability.OlderOnPen : UploadAvailability.Ready;
     }
 
     public void Upload(Core.Catalog.Book book)
     {
-        if (Check(book) == UploadAvailability.Ready && SelectedPen is { } pen) _transfers.Enqueue(book, pen);
+        if (Check(book) is UploadAvailability.Ready or UploadAvailability.OlderOnPen && SelectedPen is { } pen)
+            _transfers.Enqueue(book, pen);
+    }
+
+    private void ForgetMatches()
+    {
+        _matchedRoot = null;
+        _currentBookIds = new(StringComparer.Ordinal);
+        _olderBookIds = new(StringComparer.Ordinal);
     }
 
     private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
     private void HandleJobChanged(TransferJob job)
     {
+        var onShownPen = job.State == TransferState.Done && SelectedPen?.Root == job.Pen.Root;
+        // The writer verified the file, so the book is on the pen now; no need to wait for the rematch.
+        if (onShownPen && _matchedRoot == job.Pen.Root)
+        {
+            _currentBookIds.Add(job.Book.Id);
+            _olderBookIds.Remove(job.Book.Id);
+        }
         RaiseChanged();
         // Show the new file (and its match) once a book has been written to the pen being displayed.
-        if (job.State == TransferState.Done && !job.AlreadyPresent && SelectedPen?.Root == job.Pen.Root)
-            _ = LoadAsync(SelectedPen);
+        if (onShownPen && !job.AlreadyPresent) _ = LoadAsync(SelectedPen!);
     }
 
     partial void OnStateChanged(PenPanelState value) => RaiseChanged();
@@ -126,7 +149,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
 
     partial void OnSelectedPenChanged(PenDrive? oldValue, PenDrive? newValue)
     {
-        if (oldValue?.Root != newValue?.Root) _currentBookIds = new(StringComparer.Ordinal);
+        if (oldValue?.Root != newValue?.Root) ForgetMatches();
         RaiseChanged();
         if (newValue is null)
         {
@@ -210,6 +233,10 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
 
             _currentBookIds = matches.Where(m => m.Kind == MatchKind.Current)
                 .SelectMany(m => m.Books).Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+            _olderBookIds = matches.Where(m => m.Kind == MatchKind.Older)
+                .SelectMany(m => m.Books).Select(b => b.Id)
+                .Where(id => !_currentBookIds.Contains(id)).ToHashSet(StringComparer.Ordinal);
+            _matchedRoot = pen.Root;
             RaiseChanged();
 
             StatusText = $"{_contentStatus} · {Summary(matches)}";
@@ -248,6 +275,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     private void ShowDisconnected()
     {
         CancelMatching();
+        ForgetMatches();
         _content = null;
         Files = [];
         StatusText = "";
@@ -261,6 +289,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget
     {
         _loadVersion++;
         CancelMatching();
+        ForgetMatches();
         _content = null;
         Files = [];
         CapacityText = "";

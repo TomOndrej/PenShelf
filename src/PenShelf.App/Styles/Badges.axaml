@@ -1,0 +1,20 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- State badge shared by both panels; solid mid-tone colors with white text read well in light and dark themes. -->
+  <Style Selector="Border.badge">
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="#80808080" />
+  </Style>
+  <Style Selector="Border.badge TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Border.badge.current"><Setter Property="Background" Value="#2E7D32" /></Style>
+  <Style Selector="Border.badge.older"><Setter Property="Background" Value="#E65100" /></Style>
+  <Style Selector="Border.badge.unknown"><Setter Property="Background" Value="#757575" /></Style>
+  <Style Selector="Border.badge.duplicate"><Setter Property="Background" Value="#C62828" /></Style>
+  <Style Selector="Border.badge.missing"><Setter Property="Background" Value="#1565C0" /></Style>
+  <Style Selector="Border.badge.queued"><Setter Property="Background" Value="#757575" /></Style>
+</Styles>

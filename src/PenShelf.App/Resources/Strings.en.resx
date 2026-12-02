@@ -40,6 +40,11 @@
   <data name="UploadNoPen" xml:space="preserve"><value>Upload to pen (none connected)</value></data>
   <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Already on the pen</value></data>
   <data name="UploadQueued" xml:space="preserve"><value>Waiting to upload</value></data>
+  <data name="UploadChecking" xml:space="preserve"><value>Checking pen content…</value></data>
+  <data name="BadgeNotOnPen" xml:space="preserve"><value>Not on pen</value></data>
+  <data name="BadgeOlderOnPen" xml:space="preserve"><value>Older on pen</value></data>
+  <data name="BadgeOnPen" xml:space="preserve"><value>On pen</value></data>
+  <data name="BadgeQueued" xml:space="preserve"><value>Queued</value></data>
   <data name="TransferDownloading" xml:space="preserve"><value>downloading {0} %</value></data>
   <data name="TransferCopying" xml:space="preserve"><value>copying to pen {0} %</value></data>
   <data name="TransferVerifying" xml:space="preserve"><value>verifying</value></data>

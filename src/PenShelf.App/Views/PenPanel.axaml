@@ -38,23 +38,6 @@
 
     <Panel>
       <ListBox ItemsSource="{Binding Files}" IsVisible="{Binding IsLoaded}">
-        <ListBox.Styles>
-          <!-- Match state badge; solid mid-tone colors with white text read well in light and dark themes. -->
-          <Style Selector="Border.badge">
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="6,2" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Background" Value="#80808080" />
-          </Style>
-          <Style Selector="Border.badge TextBlock">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="White" />
-          </Style>
-          <Style Selector="Border.badge.current"><Setter Property="Background" Value="#2E7D32" /></Style>
-          <Style Selector="Border.badge.older"><Setter Property="Background" Value="#E65100" /></Style>
-          <Style Selector="Border.badge.unknown"><Setter Property="Background" Value="#757575" /></Style>
-          <Style Selector="Border.badge.duplicate"><Setter Property="Background" Value="#C62828" /></Style>
-        </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PenFileViewModel">
             <Grid ColumnDefinitions="48,*,Auto" Margin="0,2">
