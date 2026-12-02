@@ -7,12 +7,12 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PenShelf.App.Localization;
-using PenShelf.App.Tests.Fakes;
+using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using PenShelf.Core;
 
-namespace PenShelf.App.Tests;
+namespace PenShelf.App.UiTests;
 
 /// <summary>
 /// The real main window on fake network, disk and drives, plus helpers that click and read it like a user would.

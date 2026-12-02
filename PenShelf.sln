@@ -13,7 +13,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PenShelf.Core.Tests", "tests\PenShelf.Core.Tests\PenShelf.Core.Tests.csproj", "{D88A081F-3F79-4480-8AFF-B3499A865EBE}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PenShelf.App.Tests", "tests\PenShelf.App.Tests\PenShelf.App.Tests.csproj", "{CF1D2BCE-E116-475A-AA58-2552636A48B1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PenShelf.App.UiTests", "tests\PenShelf.App.UiTests\PenShelf.App.UiTests.csproj", "{CF1D2BCE-E116-475A-AA58-2552636A48B1}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

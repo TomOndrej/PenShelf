@@ -4,11 +4,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
-using PenShelf.App.Tests.Fakes;
+using PenShelf.App.UiTests.Fakes;
 using PenShelf.App.Views;
-using static PenShelf.App.Tests.Fakes.TestCatalog;
+using static PenShelf.App.UiTests.Fakes.TestCatalog;
 
-namespace PenShelf.App.Tests;
+namespace PenShelf.App.UiTests;
 
 /// <summary>Click tests of the main window: catalog on the left, pen on the right, uploads at the bottom.</summary>
 public sealed class MainWindowTests
