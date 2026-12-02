@@ -12,7 +12,7 @@
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
       <TextBlock Text="{loc:Tr PenPanelTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
                  AutomationProperties.HeadingLevel="1" />
-      <TextBlock Grid.Column="1" Text="{Binding PenTitle}" Opacity="0.7" Margin="12,0,0,0"
+      <TextBlock Grid.Column="1" Text="{Binding PenTitle}" Classes="secondary" Margin="12,0,0,0"
                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                  IsVisible="{Binding !HasMultiplePens}" />
       <ComboBox Grid.Column="1" Margin="12,0,8,0" MinWidth="160" HorizontalAlignment="Stretch"
@@ -42,7 +42,7 @@
       <ProgressBar Value="{Binding UsedPercent}" Minimum="0" Maximum="100" Height="6"
                    AutomationProperties.Name="{loc:Tr A11yPenCapacity}"
                    AutomationProperties.HelpText="{Binding CapacityText}" />
-      <TextBlock Text="{Binding CapacityText}" Opacity="0.7" FontSize="12" />
+      <TextBlock Text="{Binding CapacityText}" Classes="secondary" FontSize="12" />
     </StackPanel>
 
     <!-- Search and label filter of the pen content -->
@@ -58,7 +58,7 @@
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="60" Margin="0,0,8,0"
                    AutomationProperties.Name="{loc:Tr A11yPenLoading}" />
-      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="secondary" TextTrimming="CharacterEllipsis" />
     </Grid>
 
     <Panel>
@@ -98,11 +98,11 @@
                 <ToolTip.Tip>
                   <StackPanel MaxWidth="420" Spacing="2">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Details}" Classes="secondary" FontSize="12" TextWrapping="Wrap" />
                   </StackPanel>
                 </ToolTip.Tip>
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Details}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <Border Grid.Column="2" Classes="badge"
                       Classes.current="{Binding IsCurrent}" Classes.older="{Binding IsOlder}"
@@ -115,10 +115,10 @@
       </ListBox>
 
       <TextBlock Text="{loc:Tr NoResults}" IsVisible="{Binding HasNoResults}"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
+                 HorizontalAlignment="Center" VerticalAlignment="Center" Classes="secondary" />
 
       <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}"
-                 TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" Opacity="0.6"
+                 TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" Classes="secondary"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Panel>
   </DockPanel>

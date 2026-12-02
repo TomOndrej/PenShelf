@@ -32,7 +32,7 @@
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="60" Margin="0,0,8,0"
                    AutomationProperties.Name="{loc:Tr A11yCatalogLoading}" />
-      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="secondary" TextTrimming="CharacterEllipsis" />
     </Grid>
 
     <Panel>
@@ -76,11 +76,11 @@
                 <ToolTip.Tip>
                   <StackPanel MaxWidth="420" Spacing="2">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Details}" Classes="secondary" FontSize="12" TextWrapping="Wrap" />
                   </StackPanel>
                 </ToolTip.Tip>
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Details}" Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Details}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <!-- Whether the pen selected in the right panel has this book (shown once its content is matched). -->
               <Border Grid.Column="2" Classes="badge" IsVisible="{Binding HasPenBadge}"
@@ -94,7 +94,7 @@
       </ListBox>
 
       <TextBlock Text="{loc:Tr NoResults}" IsVisible="{Binding HasNoResults}"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
+                 HorizontalAlignment="Center" VerticalAlignment="Center" Classes="secondary" />
 
       <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}"
                  TextWrapping="Wrap" MaxWidth="360"

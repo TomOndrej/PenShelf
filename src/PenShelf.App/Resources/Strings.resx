@@ -12,6 +12,7 @@
   <data name="BookNumber" xml:space="preserve"><value>č. {0}</value></data>
   <data name="BooksCount" xml:space="preserve"><value>Knížek: {0}</value></data>
   <data name="BooksFiltered" xml:space="preserve"><value>Zobrazeno {0} z {1}</value></data>
+  <data name="FilterLabel" xml:space="preserve"><value>Filtr:</value></data>
   <data name="CatalogChecked" xml:space="preserve"><value>katalog ověřen {0:d}</value></data>
   <data name="StatusOnline" xml:space="preserve"><value>online</value></data>
   <data name="StatusOffline" xml:space="preserve"><value>offline – uložená kopie</value></data>
