@@ -236,6 +236,9 @@ public sealed class TransferTests : IDisposable
     [Theory]
     [InlineData("..\\evil.bnl")]
     [InlineData("sub/dir.bnl")]
+    [InlineData("a:b.bnl")]
+    [InlineData("what?.bnl")]
+    [InlineData("tab\t.bnl")]
     [InlineData("SystemVoiceData.bin")]
     public async Task Writer_RejectsUnexpectedNames(string name)
     {

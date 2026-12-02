@@ -28,12 +28,20 @@ public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileW
 
     private readonly Func<string, long?> _freeSpace = freeSpace ?? FileHashing.FreeSpace;
 
+    // The pen is always FAT32, so the rules must not depend on the host OS (on Linux/macOS '\' is a valid character).
+    private static readonly char[] FatInvalidChars = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
+
+    /// <summary>A plain .bnl name for the pen's root: no path separators and nothing FAT32 rejects.</summary>
+    public static bool IsSafePenFileName(string name) =>
+        name.EndsWith(".bnl", StringComparison.OrdinalIgnoreCase) &&
+        name.IndexOfAny(FatInvalidChars) < 0 &&
+        !name.Any(char.IsControl);
+
     public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
         IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
     {
         var name = file.FileName;
-        if (name != Path.GetFileName(name) || !name.EndsWith(".bnl", StringComparison.OrdinalIgnoreCase) ||
-            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (!IsSafePenFileName(name))
             throw new InvalidDataException($"Refusing to write unexpected file name '{name}'.");
         if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");
 
