@@ -8,11 +8,15 @@
         Title="{loc:Tr AppTitle}"
         Width="1100" Height="720" MinWidth="640" MinHeight="400"
         WindowStartupLocation="CenterScreen">
-  <Grid ColumnDefinitions="2*,Auto,3*">
-    <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
+  <DockPanel>
+    <views:TransferBar DockPanel.Dock="Bottom" DataContext="{Binding Transfers}" />
 
-    <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" />
+    <Grid ColumnDefinitions="2*,Auto,3*">
+      <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
 
-    <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
-  </Grid>
+      <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" />
+
+      <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
+    </Grid>
+  </DockPanel>
 </Window>

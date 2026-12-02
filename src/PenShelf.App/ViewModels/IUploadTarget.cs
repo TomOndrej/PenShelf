@@ -1,0 +1,52 @@
+using PenShelf.Core.Catalog;
+
+namespace PenShelf.App.ViewModels;
+
+public enum UploadAvailability
+{
+    /// <summary>No pen selected, or its content is not loaded yet.</summary>
+    NoPen,
+    AlreadyOnPen,
+    Queued,
+    Ready,
+}
+
+/// <summary>Where the catalog's "Upload to pen" goes: the pen selected in the right panel.</summary>
+public interface IUploadTarget
+{
+    /// <summary>Raised on the UI thread whenever the answer of <see cref="Check"/> may have changed.</summary>
+    event EventHandler? Changed;
+
+    string? TargetName { get; }
+    UploadAvailability Check(Book book);
+    void Upload(Book book);
+}
+
+/// <summary>
+/// Breaks the construction cycle between the catalog (needs the target) and the pen panel (needs the catalog):
+/// the catalog gets the proxy, the pen panel is plugged in afterwards.
+/// </summary>
+public sealed class UploadTargetProxy : IUploadTarget
+{
+    private IUploadTarget? _inner;
+
+    public event EventHandler? Changed;
+
+    public IUploadTarget? Inner
+    {
+        get => _inner;
+        set
+        {
+            if (_inner is not null) _inner.Changed -= Forward;
+            _inner = value;
+            if (_inner is not null) _inner.Changed += Forward;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public string? TargetName => _inner?.TargetName;
+    public UploadAvailability Check(Book book) => _inner?.Check(book) ?? UploadAvailability.NoPen;
+    public void Upload(Book book) => _inner?.Upload(book);
+
+    private void Forward(object? sender, EventArgs e) => Changed?.Invoke(this, e);
+}

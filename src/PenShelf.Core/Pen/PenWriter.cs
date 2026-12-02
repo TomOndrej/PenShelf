@@ -1,0 +1,109 @@
+using PenShelf.Core.Catalog;
+using PenShelf.Core.Matching;
+using PenShelf.Core.Transfers;
+
+namespace PenShelf.Core.Pen;
+
+public enum WriteOutcome
+{
+    Written,
+    /// <summary>The same file was already on the pen under the target name; nothing was written.</summary>
+    AlreadyPresent,
+}
+
+public interface IPenFileWriter
+{
+    Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file, IProgress<long>? progress,
+        Action? onVerifying, CancellationToken ct);
+}
+
+/// <summary>
+/// Copies a verified local book file into the pen's root. Existing files are never overwritten; the data is written to
+/// "&lt;name&gt;.part" first (the pen only reads .bnl files), renamed when complete and then verified.
+/// </summary>
+public sealed class PenWriter(Func<string, long?>? freeSpace = null) : IPenFileWriter
+{
+    public const long SpaceReserve = 1024 * 1024;
+    private const int VerifyBytes = PenCatalogMatcher.PrefixSize;
+
+    private readonly Func<string, long?> _freeSpace = freeSpace ?? FileHashing.FreeSpace;
+
+    public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
+        IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
+    {
+        var name = file.FileName;
+        if (name != Path.GetFileName(name) || !name.EndsWith(".bnl", StringComparison.OrdinalIgnoreCase) ||
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new InvalidDataException($"Refusing to write unexpected file name '{name}'.");
+        if (!Directory.Exists(penRoot)) throw new PenUnavailableException($"Pen '{penRoot}' is not connected.");
+
+        var target = Path.Combine(penRoot, name);
+        var part = target + ".part";
+        var size = new FileInfo(sourcePath).Length;
+
+        try
+        {
+            if (File.Exists(target))
+            {
+                if (await SameContentAsync(target, sourcePath, size, ct).ConfigureAwait(false))
+                    return WriteOutcome.AlreadyPresent;
+                throw new NameConflictException(name);
+            }
+
+            if (_freeSpace(penRoot) is { } free && free < size + SpaceReserve)
+                throw new InsufficientSpaceException("Not enough space on the pen.", size + SpaceReserve, free, onPen: true);
+
+            await CopyAsync(sourcePath, part, progress, ct).ConfigureAwait(false);
+            File.Move(part, target, overwrite: false);
+
+            onVerifying?.Invoke();
+            if (!await SameContentAsync(target, sourcePath, size, CancellationToken.None).ConfigureAwait(false))
+            {
+                FileHashing.TryDelete(target);
+                throw new ChecksumMismatchException($"'{name}' was not written correctly to the pen.");
+            }
+            return WriteOutcome.Written;
+        }
+        catch (Exception ex) when (ex is IOException and not (NameConflictException or InsufficientSpaceException
+                                       or ChecksumMismatchException or PenUnavailableException)
+                                   || ex is UnauthorizedAccessException)
+        {
+            if (!Directory.Exists(penRoot))
+                throw new PenUnavailableException($"Pen '{penRoot}' was disconnected.", ex);
+            throw;
+        }
+        finally
+        {
+            FileHashing.TryDelete(part);
+        }
+    }
+
+    private static async Task CopyAsync(string source, string part, IProgress<long>? progress, CancellationToken ct)
+    {
+        FileHashing.TryDelete(part); // leftover from an interrupted earlier attempt
+        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, useAsync: true);
+        await using var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20,
+            FileOptions.Asynchronous | FileOptions.WriteThrough);
+        var buffer = new byte[1 << 20];
+        long total = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+            total += read;
+            progress?.Report(total);
+        }
+        output.Flush(flushToDisk: true);
+    }
+
+    /// <summary>Size plus the first and last 64 KiB; reading the whole file back would double the time on the slow pen.</summary>
+    private static async Task<bool> SameContentAsync(string onPen, string source, long size, CancellationToken ct)
+    {
+        if (new FileInfo(onPen).Length != size) return false;
+        var tail = Math.Max(0, size - VerifyBytes);
+        return await FileHashing.HashRangeAsync(onPen, 0, VerifyBytes, ct).ConfigureAwait(false)
+               == await FileHashing.HashRangeAsync(source, 0, VerifyBytes, ct).ConfigureAwait(false)
+               && await FileHashing.HashRangeAsync(onPen, tail, VerifyBytes, ct).ConfigureAwait(false)
+               == await FileHashing.HashRangeAsync(source, tail, VerifyBytes, ct).ConfigureAwait(false);
+    }
+}

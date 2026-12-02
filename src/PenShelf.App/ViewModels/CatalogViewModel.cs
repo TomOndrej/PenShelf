@@ -9,9 +9,26 @@ using PenShelf.Core.Images;
 
 namespace PenShelf.App.ViewModels;
 
-public sealed partial class CatalogViewModel(CatalogClient client, CoverCache covers, IUrlLauncher launcher)
-    : ObservableObject
+public sealed partial class CatalogViewModel : ObservableObject
 {
+    private readonly CatalogClient _client;
+    private readonly CoverCache _covers;
+    private readonly IUrlLauncher _launcher;
+    private readonly IUploadTarget _uploadTarget;
+
+    public CatalogViewModel(CatalogClient client, CoverCache covers, IUrlLauncher launcher, IUploadTarget uploadTarget)
+    {
+        _client = client;
+        _covers = covers;
+        _launcher = launcher;
+        _uploadTarget = uploadTarget;
+        // One subscription for all rows (rows are recreated when the catalog changes, so they must not subscribe).
+        uploadTarget.Changed += (_, _) =>
+        {
+            foreach (var row in _all) row.RefreshUploadState();
+        };
+    }
+
     private List<BookItemViewModel> _all = [];
     private BookCatalog? _catalog;
     private bool _offline;
@@ -51,7 +68,7 @@ public sealed partial class CatalogViewModel(CatalogClient client, CoverCache co
     /// <summary>Shows the saved catalog immediately, then refreshes it from the internet.</summary>
     public async Task InitializeAsync()
     {
-        var cached = await client.LoadCachedAsync();
+        var cached = await _client.LoadCachedAsync();
         if (cached is not null) Show(cached, offline: false);
         await RefreshAsync();
     }
@@ -62,7 +79,7 @@ public sealed partial class CatalogViewModel(CatalogClient client, CoverCache co
         IsBusy = true;
         try
         {
-            var result = await client.RefreshAsync();
+            var result = await _client.RefreshAsync();
             if (result.Catalog is null)
             {
                 ErrorText = Loc.Get("ErrorNoCatalog");
@@ -92,7 +109,7 @@ public sealed partial class CatalogViewModel(CatalogClient client, CoverCache co
             var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
             _all = catalog.Books
                 .OrderBy(b => b.Title, comparer)
-                .Select(b => new BookItemViewModel(b, covers, launcher))
+                .Select(b => new BookItemViewModel(b, _covers, _launcher, _uploadTarget))
                 .ToList();
             CatalogChanged?.Invoke(this, EventArgs.Empty);
         }

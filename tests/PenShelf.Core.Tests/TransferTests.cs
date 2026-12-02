@@ -1,0 +1,348 @@
+using System.Net;
+using System.Security.Cryptography;
+using PenShelf.Core.Catalog;
+using PenShelf.Core.Library;
+using PenShelf.Core.Pen;
+using PenShelf.Core.Transfers;
+
+namespace PenShelf.Core.Tests;
+
+public sealed class TransferTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "penshelf-transfer-" + Guid.NewGuid().ToString("N"));
+    private readonly AppPaths _paths;
+    private readonly string _pen;
+
+    public TransferTests()
+    {
+        _paths = new AppPaths(Path.Combine(_dir, "app"));
+        _pen = Path.Combine(_dir, "pen");
+        Directory.CreateDirectory(_pen);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+    }
+
+    private static byte[] Data(int seed, int length)
+    {
+        var d = new byte[length];
+        new Random(seed).NextBytes(d);
+        return d;
+    }
+
+    private static BookFile FileFor(string name, byte[] data, params string[] altUrls) => new()
+    {
+        FileName = name,
+        Url = "https://example.test/" + name,
+        AltUrls = [.. altUrls],
+        Size = data.Length,
+        Sha256 = Convert.ToHexStringLower(SHA256.HashData(data)),
+    };
+
+    private sealed class Server(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<string> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests.Add(request.RequestUri!.ToString());
+            return Task.FromResult(respond(request));
+        }
+    }
+
+    private static HttpResponseMessage Ok(byte[] data) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(data) };
+
+    private sealed class SyncProgress(List<long> reports) : IProgress<long>
+    {
+        public void Report(long value) => reports.Add(value);
+    }
+
+    // --- BookStore ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Store_DownloadsVerifiesAndReuses()
+    {
+        var data = Data(1, 300_000);
+        var file = FileFor("kniha_1234.bnl", data);
+        var server = new Server(_ => Ok(data));
+        var store = new BookStore(new HttpClient(server), _paths);
+        var reports = new List<long>();
+
+        var path = await store.GetAsync(file, new SyncProgress(reports), CancellationToken.None);
+        Assert.Equal(data, File.ReadAllBytes(path));
+        Assert.Equal(data.Length, reports[^1]);
+        Assert.EndsWith(file.Sha256 + ".bnl", path);
+
+        await store.GetAsync(file, null, CancellationToken.None);
+        Assert.Single(server.Requests); // second call uses the local copy
+        Assert.Empty(Directory.GetFiles(_paths.BooksDirectory, "*.part"));
+    }
+
+    [Fact]
+    public async Task Store_WrongContent_ThrowsAndLeavesNothing()
+    {
+        var file = FileFor("kniha.bnl", Data(1, 1000));
+        var store = new BookStore(new HttpClient(new Server(_ => Ok(Data(2, 1000)))), _paths);
+
+        await Assert.ThrowsAsync<ChecksumMismatchException>(() => store.GetAsync(file, null, CancellationToken.None));
+        Assert.Empty(Directory.GetFiles(_paths.BooksDirectory));
+    }
+
+    [Fact]
+    public async Task Store_FallsBackToAltUrl()
+    {
+        var data = Data(3, 5000);
+        var file = FileFor("kniha.bnl", data, "https://mirror.test/kniha.bnl");
+        var server = new Server(r => r.RequestUri!.Host == "mirror.test" ? Ok(data) : new HttpResponseMessage(HttpStatusCode.NotFound));
+        var store = new BookStore(new HttpClient(server), _paths);
+
+        var path = await store.GetAsync(file, null, CancellationToken.None);
+        Assert.Equal(data, File.ReadAllBytes(path));
+        Assert.Equal(2, server.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Store_AllUrlsFail_ThrowsDownloadFailed()
+    {
+        var file = FileFor("kniha.bnl", Data(3, 10));
+        var store = new BookStore(new HttpClient(new Server(_ => throw new HttpRequestException("offline"))), _paths);
+        await Assert.ThrowsAsync<DownloadFailedException>(() => store.GetAsync(file, null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Store_NotEnoughLocalSpace()
+    {
+        var file = FileFor("kniha.bnl", Data(3, 10_000));
+        var store = new BookStore(new HttpClient(new Server(_ => Ok([]))), _paths, _ => 100);
+        var ex = await Assert.ThrowsAsync<InsufficientSpaceException>(() => store.GetAsync(file, null, CancellationToken.None));
+        Assert.False(ex.OnPen);
+    }
+
+    [Fact]
+    public async Task Store_Canceled_LeavesNoPartFile()
+    {
+        var file = FileFor("kniha.bnl", Data(4, 200_000));
+        using var cts = new CancellationTokenSource();
+        var server = new Server(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new CancelingStream(cts, 50_000)) });
+        var store = new BookStore(new HttpClient(server), _paths);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.GetAsync(file, null, cts.Token));
+        Assert.Empty(Directory.GetFiles(_paths.BooksDirectory));
+    }
+
+    /// <summary>Endless stream that cancels the token after a number of bytes.</summary>
+    private sealed class CancelingStream(CancellationTokenSource cts, int cancelAfter) : Stream
+    {
+        private long _pos;
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (_pos >= cancelAfter) cts.Cancel();
+            _pos += count;
+            return count;
+        }
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => _pos; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    // --- PenWriter ---------------------------------------------------------------------------
+
+    private string Source(byte[] data)
+    {
+        var path = Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".src");
+        File.WriteAllBytes(path, data);
+        return path;
+    }
+
+    [Fact]
+    public async Task Writer_CopiesRenamesAndVerifies()
+    {
+        var data = Data(5, 2_500_000);
+        var file = FileFor("velka-kniha-her_3810.bnl", data);
+        var reports = new List<long>();
+        var verifying = false;
+
+        var outcome = await new PenWriter(_ => long.MaxValue)
+            .WriteAsync(_pen, Source(data), file, new SyncProgress(reports), () => verifying = true, CancellationToken.None);
+
+        Assert.Equal(WriteOutcome.Written, outcome);
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(_pen, file.FileName)));
+        Assert.True(verifying);
+        Assert.Equal(data.Length, reports[^1]);
+        Assert.Empty(Directory.GetFiles(_pen, "*.part"));
+    }
+
+    [Fact]
+    public async Task Writer_SameFileAlreadyThere_IsSkipped()
+    {
+        var data = Data(6, 100_000);
+        var file = FileFor("kniha.bnl", data);
+        File.WriteAllBytes(Path.Combine(_pen, "kniha.bnl"), data);
+
+        var outcome = await new PenWriter(_ => long.MaxValue).WriteAsync(_pen, Source(data), file, null, null, CancellationToken.None);
+        Assert.Equal(WriteOutcome.AlreadyPresent, outcome);
+    }
+
+    [Fact]
+    public async Task Writer_DifferentFileWithSameName_IsNeverOverwritten()
+    {
+        var old = Data(7, 100_000);
+        File.WriteAllBytes(Path.Combine(_pen, "kniha.bnl"), old);
+        var data = Data(8, 120_000);
+
+        await Assert.ThrowsAsync<NameConflictException>(() =>
+            new PenWriter(_ => long.MaxValue).WriteAsync(_pen, Source(data), FileFor("kniha.bnl", data), null, null, CancellationToken.None));
+        Assert.Equal(old, File.ReadAllBytes(Path.Combine(_pen, "kniha.bnl")));
+    }
+
+    [Fact]
+    public async Task Writer_NotEnoughSpace_WritesNothing()
+    {
+        var data = Data(9, 100_000);
+        var ex = await Assert.ThrowsAsync<InsufficientSpaceException>(() =>
+            new PenWriter(_ => 50_000).WriteAsync(_pen, Source(data), FileFor("kniha.bnl", data), null, null, CancellationToken.None));
+        Assert.True(ex.OnPen);
+        Assert.Empty(Directory.GetFiles(_pen));
+    }
+
+    [Fact]
+    public async Task Writer_Canceled_LeavesNothing()
+    {
+        var data = Data(10, 5_000_000);
+        using var cts = new CancellationTokenSource();
+        var progress = new SyncProgressAction(_ => cts.Cancel());
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new PenWriter(_ => long.MaxValue).WriteAsync(_pen, Source(data), FileFor("kniha.bnl", data), progress, null, cts.Token));
+        Assert.Empty(Directory.GetFiles(_pen));
+    }
+
+    [Fact]
+    public async Task Writer_MissingPen_ThrowsPenUnavailable()
+    {
+        var data = Data(11, 10);
+        await Assert.ThrowsAsync<PenUnavailableException>(() =>
+            new PenWriter(_ => long.MaxValue).WriteAsync(Path.Combine(_dir, "unplugged"), Source(data), FileFor("k.bnl", data), null, null, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("..\\evil.bnl")]
+    [InlineData("sub/dir.bnl")]
+    [InlineData("SystemVoiceData.bin")]
+    public async Task Writer_RejectsUnexpectedNames(string name)
+    {
+        var data = Data(12, 10);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            new PenWriter(_ => long.MaxValue).WriteAsync(_pen, Source(data), FileFor(name, data), null, null, CancellationToken.None));
+    }
+
+    private sealed class SyncProgressAction(Action<long> report) : IProgress<long>
+    {
+        public void Report(long value) => report(value);
+    }
+
+    // --- TransferQueue -----------------------------------------------------------------------
+
+    private sealed class FakeDownloader(Func<BookFile, CancellationToken, Task<string>> get) : IBookDownloader
+    {
+        public Task<string> GetAsync(BookFile file, IProgress<long>? progress, CancellationToken ct) => get(file, ct);
+    }
+
+    private sealed class FakeWriter(Func<BookFile, CancellationToken, Task<WriteOutcome>> write) : IPenFileWriter
+    {
+        public List<string> Written { get; } = [];
+
+        public async Task<WriteOutcome> WriteAsync(string penRoot, string sourcePath, BookFile file,
+            IProgress<long>? progress, Action? onVerifying, CancellationToken ct)
+        {
+            var r = await write(file, ct);
+            lock (Written) Written.Add(file.FileName);
+            onVerifying?.Invoke();
+            return r;
+        }
+    }
+
+    private static Book BookOf(string id) => new()
+    {
+        Id = id, Title = id, PageUrl = "https://example.test/" + id,
+        Files = [new BookFile { FileName = id + ".bnl", Url = "https://example.test/" + id, Size = 10, Sha256 = "aa" }],
+    };
+
+    private static readonly PenDrive PenE = new("E:\\", "ALBI", 1000, 1000);
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(20);
+        Assert.True(condition());
+    }
+
+    [Fact]
+    public async Task Queue_RunsSequentially_WithStates()
+    {
+        var running = 0;
+        var maxParallel = 0;
+        var writer = new FakeWriter(async (_, ct) =>
+        {
+            var now = Interlocked.Increment(ref running);
+            maxParallel = Math.Max(maxParallel, now);
+            await Task.Delay(30, ct);
+            Interlocked.Decrement(ref running);
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var states = new List<TransferState>();
+        queue.JobChanged += (_, j) => { if (j.Book.Id == "a") lock (states) if (states.Count == 0 || states[^1] != j.State) states.Add(j.State); };
+
+        var a = queue.Enqueue(BookOf("a"), PenE)!;
+        var b = queue.Enqueue(BookOf("b"), PenE)!;
+        await WaitUntil(() => a.IsFinished && b.IsFinished);
+
+        Assert.Equal(1, maxParallel);
+        Assert.Equal(["a.bnl", "b.bnl"], writer.Written);
+        Assert.Equal([TransferState.Queued, TransferState.Downloading, TransferState.Copying, TransferState.Verifying, TransferState.Done], states);
+        Assert.Empty(queue.Pending);
+    }
+
+    [Fact]
+    public async Task Queue_IgnoresDuplicate_AndCancelDoesNotStopOthers()
+    {
+        var gate = new TaskCompletionSource();
+        var writer = new FakeWriter(async (f, ct) =>
+        {
+            if (f.FileName == "a.bnl") await gate.Task.WaitAsync(ct);
+            return WriteOutcome.Written;
+        });
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+
+        var a = queue.Enqueue(BookOf("a"), PenE)!;
+        Assert.Null(queue.Enqueue(BookOf("a"), PenE));
+        Assert.True(queue.IsPending("a", PenE.Root));
+        var b = queue.Enqueue(BookOf("b"), PenE)!;
+
+        await WaitUntil(() => a.State == TransferState.Copying);
+        a.Cancel();
+        await WaitUntil(() => b.IsFinished);
+
+        Assert.Equal(TransferState.Canceled, a.State);
+        Assert.Equal(TransferState.Done, b.State);
+    }
+
+    [Fact]
+    public async Task Queue_MapsErrors()
+    {
+        var writer = new FakeWriter((_, _) => throw new NameConflictException("a.bnl"));
+        await using var queue = new TransferQueue(new FakeDownloader((_, _) => Task.FromResult("x")), writer);
+        var a = queue.Enqueue(BookOf("a"), PenE)!;
+        await WaitUntil(() => a.IsFinished);
+        Assert.Equal(TransferState.Failed, a.State);
+        Assert.Equal(TransferError.NameConflict, a.Error);
+    }
+}

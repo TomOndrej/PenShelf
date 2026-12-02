@@ -16,4 +16,6 @@ public sealed class AppPaths(string root)
     public string CatalogFile => Path.Combine(Root, "catalog.json");
     public string CatalogEtagFile => Path.Combine(Root, "catalog.etag");
     public string CoversDirectory => Path.Combine(Root, "covers");
+    /// <summary>Downloaded book files, named by their SHA-256 so one download serves every pen.</summary>
+    public string BooksDirectory => Path.Combine(Root, "books");
 }

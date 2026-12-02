@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PenShelf.App.ViewModels"
+             xmlns:loc="using:PenShelf.App.Localization"
+             x:Class="PenShelf.App.Views.TransferBar"
+             x:DataType="vm:TransferBarViewModel"
+             IsVisible="{Binding IsVisible}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="#C62828" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+  <Border BorderThickness="0,1,0,0" BorderBrush="#33808080" Padding="16,8">
+    <StackPanel Spacing="6">
+      <!-- Running upload -->
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" IsVisible="{Binding HasActive}">
+        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+          <Run Text="{Binding ActiveTitle}" FontWeight="SemiBold" />
+          <Run Text=" – " />
+          <Run Text="{Binding PhaseText}" />
+        </TextBlock>
+        <TextBlock Grid.Column="1" Text="{Binding QueueText}" IsVisible="{Binding HasQueue}"
+                   Opacity="0.7" VerticalAlignment="Center" Margin="12,0" />
+        <Button Grid.Column="2" Content="{loc:Tr TransferCancel}" Command="{Binding CancelCurrentCommand}" Margin="0,0,8,0" />
+        <Button Grid.Column="3" Content="{loc:Tr TransferCancelAll}" Command="{Binding CancelAllCommand}"
+                IsVisible="{Binding HasQueue}" />
+      </Grid>
+      <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
+                   Minimum="0" Maximum="100" Height="4" IsVisible="{Binding HasActive}" />
+
+      <!-- Result of the last upload; errors stay until dismissed -->
+      <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasMessage}">
+        <TextBlock Text="{Binding Message}" Classes.error="{Binding IsError}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="×" Command="{Binding DismissMessageCommand}" Padding="8,2" Margin="8,0,0,0" />
+      </Grid>
+    </StackPanel>
+  </Border>
+</UserControl>

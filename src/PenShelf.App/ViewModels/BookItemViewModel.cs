@@ -14,15 +14,17 @@ public sealed partial class BookItemViewModel : ObservableObject
 {
     private readonly CoverCache _covers;
     private readonly IUrlLauncher _launcher;
+    private readonly IUploadTarget _uploadTarget;
     private Bitmap? _cover;
     private bool _coverRequested;
     private bool _largeLoading;
 
-    public BookItemViewModel(Book book, CoverCache covers, IUrlLauncher launcher)
+    public BookItemViewModel(Book book, CoverCache covers, IUrlLauncher launcher, IUploadTarget uploadTarget)
     {
         Book = book;
         _covers = covers;
         _launcher = launcher;
+        _uploadTarget = uploadTarget;
 
         var size = SizeFormat.Rounded(book.TotalSize, CultureInfo.CurrentCulture);
         Details = book.Number is null ? size : $"{Loc.Format("BookNumber", book.Number)} · {size}";
@@ -73,6 +75,27 @@ public sealed partial class BookItemViewModel : ObservableObject
     private Task OpenPageAsync() => _launcher.OpenAsync(Book.PageUrl);
 
     private bool CanOpenPage() => UrlPolicy.IsAllowed(Book.PageUrl);
+
+    /// <summary>Context menu text; says why uploading is not possible when it is disabled.</summary>
+    public string UploadHeader => _uploadTarget.Check(Book) switch
+    {
+        UploadAvailability.Ready => Loc.Format("UploadToPen", _uploadTarget.TargetName),
+        UploadAvailability.AlreadyOnPen => Loc.Get("UploadAlreadyOnPen"),
+        UploadAvailability.Queued => Loc.Get("UploadQueued"),
+        _ => Loc.Get("UploadNoPen"),
+    };
+
+    [RelayCommand(CanExecute = nameof(CanUpload))]
+    private void Upload() => _uploadTarget.Upload(Book);
+
+    private bool CanUpload() => _uploadTarget.Check(Book) == UploadAvailability.Ready;
+
+    /// <summary>Called by the catalog when the selected pen, its content or the transfer queue changed.</summary>
+    public void RefreshUploadState()
+    {
+        OnPropertyChanged(nameof(UploadHeader));
+        UploadCommand.NotifyCanExecuteChanged();
+    }
 
     private async Task LoadCoverAsync(string url)
     {

@@ -7,6 +7,7 @@ using PenShelf.Core;
 using PenShelf.Core.Images;
 using PenShelf.Core.Matching;
 using PenShelf.Core.Pen;
+using PenShelf.Core.Transfers;
 
 namespace PenShelf.App.ViewModels;
 
@@ -18,25 +19,63 @@ public enum PenPanelState
     Error,
 }
 
-public sealed partial class PenViewModel : ObservableObject
+public sealed partial class PenViewModel : ObservableObject, IUploadTarget
 {
     private readonly PenWatcher _watcher;
     private readonly CatalogViewModel _catalog;
     private readonly CoverCache _covers;
+    private readonly TransferQueue _transfers;
     private readonly IPrefixReader _prefixReader = new FilePrefixReader();
     private int _loadVersion;
     private PenContent? _content;
     private string _contentStatus = "";
     private CancellationTokenSource? _matchCts;
+    private HashSet<string> _currentBookIds = new(StringComparer.Ordinal);
 
-    public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers)
+    public PenViewModel(PenWatcher watcher, CatalogViewModel catalog, CoverCache covers, TransferQueue transfers)
     {
         _watcher = watcher;
         _catalog = catalog;
         _covers = covers;
+        _transfers = transfers;
         _watcher.PensChanged += (_, pens) => Dispatcher.UIThread.Post(() => HandlePensChanged(pens));
         _catalog.CatalogChanged += (_, _) => StartMatching();
+        _transfers.JobChanged += (_, job) =>
+        {
+            // Progress updates are frequent; only queue membership and completion matter here.
+            if (job.State == TransferState.Queued || job.IsFinished)
+                Dispatcher.UIThread.Post(() => HandleJobChanged(job));
+        };
     }
+
+    /// <inheritdoc />
+    public event EventHandler? Changed;
+
+    public string? TargetName => SelectedPen?.DisplayName;
+
+    public UploadAvailability Check(Core.Catalog.Book book)
+    {
+        if (SelectedPen is not { } pen || State != PenPanelState.Loaded) return UploadAvailability.NoPen;
+        if (_transfers.IsPending(book.Id, pen.Root)) return UploadAvailability.Queued;
+        return _currentBookIds.Contains(book.Id) ? UploadAvailability.AlreadyOnPen : UploadAvailability.Ready;
+    }
+
+    public void Upload(Core.Catalog.Book book)
+    {
+        if (Check(book) == UploadAvailability.Ready && SelectedPen is { } pen) _transfers.Enqueue(book, pen);
+    }
+
+    private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    private void HandleJobChanged(TransferJob job)
+    {
+        RaiseChanged();
+        // Show the new file (and its match) once a book has been written to the pen being displayed.
+        if (job.State == TransferState.Done && !job.AlreadyPresent && SelectedPen?.Root == job.Pen.Root)
+            _ = LoadAsync(SelectedPen);
+    }
+
+    partial void OnStateChanged(PenPanelState value) => RaiseChanged();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMultiplePens))]
@@ -87,6 +126,8 @@ public sealed partial class PenViewModel : ObservableObject
 
     partial void OnSelectedPenChanged(PenDrive? oldValue, PenDrive? newValue)
     {
+        if (oldValue?.Root != newValue?.Root) _currentBookIds = new(StringComparer.Ordinal);
+        RaiseChanged();
         if (newValue is null)
         {
             ShowNoPen();
@@ -166,6 +207,10 @@ public sealed partial class PenViewModel : ObservableObject
             var byName = matches.ToDictionary(m => m.File.Name, StringComparer.Ordinal);
             foreach (var row in Files)
                 if (byName.TryGetValue(row.File.Name, out var match)) row.Apply(match);
+
+            _currentBookIds = matches.Where(m => m.Kind == MatchKind.Current)
+                .SelectMany(m => m.Books).Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+            RaiseChanged();
 
             StatusText = $"{_contentStatus} · {Summary(matches)}";
         }

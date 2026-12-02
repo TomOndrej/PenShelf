@@ -36,4 +36,25 @@
   <data name="PenMatchSummary" xml:space="preserve"><value>aktuálních {0} · starších {1} · neznámých {2}</value></data>
   <data name="PenMatchDuplicates" xml:space="preserve"><value>duplicit {0}</value></data>
   <data name="OpenBookPage" xml:space="preserve"><value>Otevřít stránku knížky</value></data>
+  <data name="UploadToPen" xml:space="preserve"><value>Nahrát do tužky {0}</value></data>
+  <data name="UploadNoPen" xml:space="preserve"><value>Nahrát do tužky (žádná není připojená)</value></data>
+  <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Už je v tužce</value></data>
+  <data name="UploadQueued" xml:space="preserve"><value>Čeká na nahrání</value></data>
+  <data name="TransferDownloading" xml:space="preserve"><value>stahuji {0} %</value></data>
+  <data name="TransferCopying" xml:space="preserve"><value>nahrávám do tužky {0} %</value></data>
+  <data name="TransferVerifying" xml:space="preserve"><value>ověřuji</value></data>
+  <data name="TransferQueuedMore" xml:space="preserve"><value>+{0} ve frontě</value></data>
+  <data name="TransferDone" xml:space="preserve"><value>Nahráno: {0}</value></data>
+  <data name="TransferAlreadyPresent" xml:space="preserve"><value>Už v tužce byla: {0}</value></data>
+  <data name="TransferCanceled" xml:space="preserve"><value>Zrušeno: {0}</value></data>
+  <data name="TransferFailed" xml:space="preserve"><value>Nepodařilo se nahrát {0}: {1}</value></data>
+  <data name="TransferCancel" xml:space="preserve"><value>Zrušit</value></data>
+  <data name="TransferCancelAll" xml:space="preserve"><value>Zrušit vše</value></data>
+  <data name="ErrorNoSpace" xml:space="preserve"><value>v tužce není dost místa (potřeba {0}, volné {1})</value></data>
+  <data name="ErrorLocalSpace" xml:space="preserve"><value>na disku počítače není dost místa</value></data>
+  <data name="ErrorNameConflict" xml:space="preserve"><value>v tužce už je jiný soubor {0}</value></data>
+  <data name="ErrorChecksum" xml:space="preserve"><value>soubor neodpovídá katalogu</value></data>
+  <data name="ErrorDownload" xml:space="preserve"><value>nepodařilo se stáhnout</value></data>
+  <data name="ErrorPenGone" xml:space="preserve"><value>tužka se odpojila</value></data>
+  <data name="ErrorOther" xml:space="preserve"><value>neočekávaná chyba: {0}</value></data>
 </root>

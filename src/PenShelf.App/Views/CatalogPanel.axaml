@@ -32,6 +32,8 @@
             <Grid ColumnDefinitions="48,*" Margin="0,2" Background="Transparent">
               <Grid.ContextMenu>
                 <ContextMenu>
+                  <MenuItem Header="{Binding UploadHeader}" Command="{Binding UploadCommand}" />
+                  <Separator />
                   <MenuItem Header="{loc:Tr OpenBookPage}" Command="{Binding OpenPageCommand}" />
                 </ContextMenu>
               </Grid.ContextMenu>

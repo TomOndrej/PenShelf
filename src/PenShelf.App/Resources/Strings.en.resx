@@ -36,4 +36,25 @@
   <data name="PenMatchSummary" xml:space="preserve"><value>current {0} · older {1} · unknown {2}</value></data>
   <data name="PenMatchDuplicates" xml:space="preserve"><value>duplicates {0}</value></data>
   <data name="OpenBookPage" xml:space="preserve"><value>Open book page</value></data>
+  <data name="UploadToPen" xml:space="preserve"><value>Upload to pen {0}</value></data>
+  <data name="UploadNoPen" xml:space="preserve"><value>Upload to pen (none connected)</value></data>
+  <data name="UploadAlreadyOnPen" xml:space="preserve"><value>Already on the pen</value></data>
+  <data name="UploadQueued" xml:space="preserve"><value>Waiting to upload</value></data>
+  <data name="TransferDownloading" xml:space="preserve"><value>downloading {0} %</value></data>
+  <data name="TransferCopying" xml:space="preserve"><value>copying to pen {0} %</value></data>
+  <data name="TransferVerifying" xml:space="preserve"><value>verifying</value></data>
+  <data name="TransferQueuedMore" xml:space="preserve"><value>+{0} queued</value></data>
+  <data name="TransferDone" xml:space="preserve"><value>Uploaded: {0}</value></data>
+  <data name="TransferAlreadyPresent" xml:space="preserve"><value>Already on the pen: {0}</value></data>
+  <data name="TransferCanceled" xml:space="preserve"><value>Canceled: {0}</value></data>
+  <data name="TransferFailed" xml:space="preserve"><value>Could not upload {0}: {1}</value></data>
+  <data name="TransferCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="TransferCancelAll" xml:space="preserve"><value>Cancel all</value></data>
+  <data name="ErrorNoSpace" xml:space="preserve"><value>not enough space on the pen (needs {0}, free {1})</value></data>
+  <data name="ErrorLocalSpace" xml:space="preserve"><value>not enough disk space on this computer</value></data>
+  <data name="ErrorNameConflict" xml:space="preserve"><value>a different file {0} is already on the pen</value></data>
+  <data name="ErrorChecksum" xml:space="preserve"><value>the file does not match the catalog</value></data>
+  <data name="ErrorDownload" xml:space="preserve"><value>download failed</value></data>
+  <data name="ErrorPenGone" xml:space="preserve"><value>the pen was disconnected</value></data>
+  <data name="ErrorOther" xml:space="preserve"><value>unexpected error: {0}</value></data>
 </root>
