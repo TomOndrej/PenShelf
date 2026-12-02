@@ -2,29 +2,37 @@
 
 **English** | [Čeština](README.cs.md)
 
-A desktop app for managing books on the Albi talking pen ("Albi tužka"): browse the catalog of available books and (later) copy them to the pen in a two-panel, Total Commander-like window.
+A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-panel, Total Commander-like window shows the catalog of available books on the left and the content of the connected pen on the right.
 
 > Unofficial project, not affiliated with Albi.
 
-## Status
+## Features
 
-Early skeleton. The left panel lists the book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog) with covers and search. The right (pen) panel is a placeholder.
+- **Catalog**: the books from [albi-katalog](https://github.com/TomOndrej/albi-katalog) with covers, search, and a badge telling whether each book is on the selected pen (not on pen, older version, on pen, queued).
+- **Pen**: detects connected pens (several at once), shows free space and the books on the pen, and pairs each file with the catalog (current, older version, unknown, duplicate).
+- **Upload**: downloads the book (verified by SHA-256, cached locally) and copies it to the pen with verification. Uploads run one after another in a queue.
+- **Update and delete**: updating a book replaces its older version on the pen; deleting asks for confirmation. Every file removed from the pen is first saved to a verified local backup. It can be undone right away or restored from the Backups list for 30 days.
+- **Filters**: search and clickable badge filters in both panels.
+- Czech and English UI; works offline with the cached catalog.
 
 ## Tech
 
 - .NET 11, [Avalonia](https://avaloniaui.net/) 12 (Windows now, macOS and Linux later), CommunityToolkit.Mvvm
-- `src/PenShelf.Core` – UI-independent logic (catalog download and offline cache, cover cache, search)
+- `src/PenShelf.Core` – UI-independent logic (catalog and offline cache, pen detection, matching, transfers, backups)
 - `src/PenShelf.App` – Avalonia UI
-- `tests/PenShelf.Core.Tests` – xUnit tests
+- `tests/PenShelf.Core.Tests` – unit tests of the core
+- `tests/PenShelf.App.UnitTests` – unit tests of the app logic
+- `tests/PenShelf.App.UiTests` – headless click tests of the main window (Avalonia.Headless)
 
 ## Running
 
 ```
 dotnet run --project src/PenShelf.App            # Czech UI (default)
 dotnet run --project src/PenShelf.App -- --lang en
+dotnet test                                       # all tests
 ```
 
-The catalog and covers are cached in the per-user data folder (`%LOCALAPPDATA%\PenShelf` on Windows), so the app also works offline. `PENSHELF_CATALOG_URL` overrides the catalog URL.
+The catalog, covers, downloaded books and backups are kept in the per-user data folder (`%LOCALAPPDATA%\PenShelf` on Windows), so the app also works offline. `PENSHELF_CATALOG_URL` overrides the catalog URL.
 
 ## License
 

@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is the book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog). On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is Czech by default, with English as the secondary language.
+
+## Commands
+
+```
+dotnet build -c Release                       # warnings are errors (Directory.Build.props)
+dotnet test -c Release                        # all three test projects
+dotnet test tests/PenShelf.Core.Tests -c Release --filter "FullyQualifiedName~BackupTests"
+dotnet run --project src/PenShelf.App         # Czech UI
+dotnet run --project src/PenShelf.App -- --lang en
+```
+
+- Stop a running `PenShelf.exe` before building. Otherwise the App DLL is locked and the build fails.
+- `PENSHELF_CATALOG_URL` overrides the catalog URL.
+- App data lives in `%LOCALAPPDATA%\PenShelf` (catalog cache, covers, downloaded books, backups). On macOS and Linux it is the matching per-user folder (`AppPaths`).
+- Package versions are managed centrally in `Directory.Packages.props`.
+
+## Tests
+
+| Project | What goes there |
+| --- | --- |
+| `tests/PenShelf.Core.Tests` | Core logic: matching, transfers, backups, catalog client. Use temp folders as fake pens. |
+| `tests/PenShelf.App.UnitTests` | App logic that needs no window, e.g. `FilterChips`. |
+| `tests/PenShelf.App.UiTests` | Headless click tests of the real main window (Avalonia.Headless.XUnit, `[AvaloniaFact]`). |
+
+- All test projects use **xunit v3**, which Avalonia.Headless requires. They are `OutputType Exe` and suppress `xUnit1051`.
+- UI tests go through `UiSession`. It starts `AppHost` with fakes (`FakeServer` serving `TestCatalog`, `FakePen` folders, `FakeDriveProvider`, optional `TimeProvider`) and clicks, types and waits like a user would.
+- `UiSession.Screenshot()` writes PNGs to `bin/<cfg>/net11.0/screenshots/`. Look at them after layout changes. CI uploads them when a test fails.
+- Tests run serially (`DisableTestParallelization`), because `Loc` culture is process-global.
+- Every UI change gets UI tests for the XAML wiring and main scenarios. Pure logic gets unit tests for the edge cases.
+
+## Architecture
+
+**`src/PenShelf.Core`** has no UI dependency. **`src/PenShelf.App`** holds the Avalonia views and view models with compiled bindings (`x:DataType`). View models use partial `[ObservableProperty]` properties.
+
+**Composition** happens in `AppHost.Create(AppHostOptions, …)`. Production and tests share this path; tests swap the HTTP handler, paths, drives, clock and URL launcher. `CatalogViewModel` needs an upload target and `PenViewModel` needs the catalog. `UploadTargetProxy` breaks that cycle.
+
+**Pen detection:**
+- `PenWatcher` polls `IDriveProvider` and `PenDetector` recognizes pens.
+- `PenDrive.Key` is the identity; it deliberately leaves out free space.
+- `PenContentReader` lists the root `*.bnl` files and reads metadata only.
+
+**Matching** (`PenCatalogMatcher`) pairs pen files with catalog books in two ways:
+- **By content.** Only for files whose size equals a catalog file. It reads the first 64 KiB of the file and compares it to `prefixSha256` in the catalog (old catalogs: 1 MiB `headSha256`). The result is `Current`.
+- **By name.** Everything else is matched through the number suffix or the normalized name (`FileNameKey`, exact keys, no fuzzy matching). The result is `Older` or `Unknown`.
+- `Older` with several candidate books is ambiguous, unless all candidates have identical files (`IsSingleContent`, e.g. a book and its bundle with the pen).
+- Reads are strictly sequential, because the pen hardware (ZC3306 controller) copes badly with parallel I/O and is slow (~5 MB/s).
+- `PenViewModel` keeps the matched sets per `_matchedRoot`. Until the shown pen is matched, `Check()` answers `Checking`, which stops the catalog badges from flickering.
+
+**Transfers.** `TransferQueue` runs every pen operation in one worker, in order, so pen writes never overlap. There are three job kinds:
+
+| Kind | Steps |
+| --- | --- |
+| `Upload` | Download through `BookStore` (SHA-256 verified, cached by hash). Then `PenWriter` writes `<name>.part`, renames it and verifies the first and last 64 KiB. It never overwrites; a different file with the same name raises `NameConflict`. |
+| `Upload` with `Replaces` (an update) | New version first, then back up and remove the old file. When the name is the same or there is no room for both, the old file goes first and is restored automatically if the write fails. |
+| `Delete` | `BackupStore.CreateAsync` (copy plus a SHA-256 check) before `PenWriter.DeleteAsync`. |
+| `Restore` | Writes a backup back to the pen. |
+
+- `BackupStore` keeps verified copies under `<data>/backups` with an atomic `index.json`. Copies older than 30 days are pruned. A damaged index never deletes recent files.
+- `TransferJob.Backups` and `CanUndo` drive the Undo button in `TransferBarViewModel`.
+
+**Pen file names are validated FAT32 names** (`PenWriter.IsSafePenFileName`), independent of the host OS. On Linux and macOS `\` is a legal character, and that once let `..\x.bnl` through on CI.
+
+**UI patterns:**
+- Dialogs are overlays inside `MainWindow` (`OverlayHost`: a panel such as `BackupsViewModel`, with an optional `ConfirmDialogViewModel` on top). There are no extra OS windows, so they behave the same on every OS and in headless tests.
+- Badge and filter-chip colors are shared in `Styles/Badges.axaml`. `FilterChips.Apply` combines search with label filtering. Labels are suspended while no row has one, so a disconnect never leaves an empty list.
+
+**Localization.** All texts live in `Resources/Strings.resx` (Czech) and `Strings.en.resx`, and are read through `Loc.Get/Format` in C# and `{loc:Tr Key}` in XAML. Every new key goes into both files.
+
+## Conventions
+
+- Code, comments, logs, exception messages and commit messages are in English (UI texts go through the resx files). Commits follow Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`).
+- The repository is public. Keep personal data and machine-specific paths out of code, tests and fixtures.
+- `main` accepts changes only through pull requests, and "Build and test" must pass on Windows and Ubuntu. macOS runs too but is not required.
+- The pen is a fragile, slow device: never overwrite or delete a pen file without a verified copy, and keep pen I/O sequential through `TransferQueue`.
