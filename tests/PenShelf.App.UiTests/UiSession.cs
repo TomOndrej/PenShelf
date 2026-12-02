@@ -214,10 +214,22 @@ public sealed class UiSession : IAsyncDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    public void PressKey(Key key, PhysicalKey physical)
+    public void PressKey(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
     {
-        Window.KeyPress(key, RawInputModifiers.None, physical, null);
-        Window.KeyRelease(key, RawInputModifiers.None, physical, null);
+        Window.KeyPress(key, modifiers, physical, null);
+        Window.KeyRelease(key, modifiers, physical, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The control that has the keyboard focus.</summary>
+    public Control? Focused => Window.FocusManager?.GetFocusedElement() as Control;
+
+    /// <summary>Selects a row and gives it the keyboard focus, as arrow keys in the list would.</summary>
+    public void FocusRow(ListBoxItem row)
+    {
+        var list = row.FindAncestorOfType<ListBox>()!;
+        list.SelectedItem = row.DataContext;
+        row.Focus(NavigationMethod.Directional);
         Dispatcher.UIThread.RunJobs();
     }
 

@@ -30,9 +30,11 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button Grid.Column="2" Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}" />
+      <Button Grid.Column="2" Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
+              ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
       <Button Grid.Column="3" Name="BackupsButton" Content="{loc:Tr BackupsButton}"
-              Command="{Binding ShowBackupsCommand}" Margin="8,0,0,0" />
+              Command="{Binding ShowBackupsCommand}" Margin="8,0,0,0"
+              ToolTip.Tip="Ctrl+B" AutomationProperties.AcceleratorKey="Ctrl+B" />
     </Grid>
 
     <!-- Capacity -->
@@ -60,21 +62,26 @@
     </Grid>
 
     <Panel>
-      <ListBox ItemsSource="{Binding Files}" IsVisible="{Binding IsLoaded}"
+      <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" IsVisible="{Binding IsLoaded}"
+               views:ListKeyboard.IsEnabled="True"
                AutomationProperties.Name="{loc:Tr PenPanelTitle}">
         <ListBox.Styles>
           <Style Selector="ListBoxItem" x:DataType="vm:PenFileViewModel">
             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
           </Style>
         </ListBox.Styles>
+        <ListBox.KeyBindings>
+          <KeyBinding Gesture="Delete" Command="{Binding DeleteSelectedCommand}" />
+          <KeyBinding Gesture="Ctrl+U" Command="{Binding UpdateSelectedCommand}" />
+        </ListBox.KeyBindings>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PenFileViewModel">
             <Grid ColumnDefinitions="48,*,Auto" Margin="0,2" Background="Transparent">
               <Grid.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="{loc:Tr UpdateFileOnPen}" Command="{Binding UpdateCommand}"
-                            IsVisible="{Binding HasUpdate}" />
-                  <MenuItem Header="{loc:Tr DeletePenFile}" Command="{Binding DeleteCommand}" />
+                            IsVisible="{Binding HasUpdate}" InputGesture="Ctrl+U" />
+                  <MenuItem Header="{loc:Tr DeletePenFile}" Command="{Binding DeleteCommand}" InputGesture="Delete" />
                 </ContextMenu>
               </Grid.ContextMenu>
               <!-- Larger preview only when hovering the cover itself (same as in the catalog panel). -->

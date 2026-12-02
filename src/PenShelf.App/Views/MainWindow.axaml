@@ -11,6 +11,8 @@
         WindowStartupLocation="CenterScreen">
   <Window.KeyBindings>
     <KeyBinding Gesture="Escape" Command="{Binding Overlay.CloseTopCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding RefreshAllCommand}" />
+    <KeyBinding Gesture="Ctrl+B" Command="{Binding Pen.ShowBackupsCommand}" />
   </Window.KeyBindings>
   <Window.Styles>
     <Style Selector="Border.dialog">
@@ -32,15 +34,20 @@
       <Grid ColumnDefinitions="2*,Auto,3*">
         <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
 
-        <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns"
-                      AutomationProperties.Name="{loc:Tr A11yPanelSplitter}" />
+        <!-- Draggable with the mouse; with the focus, the arrow keys change the width (keyboard alternative). -->
+        <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Cursor="SizeWestEast"
+                      AutomationProperties.Name="{loc:Tr A11yPanelSplitter}"
+                      AutomationProperties.HelpText="{loc:Tr PanelSplitterHelp}"
+                      ToolTip.Tip="{loc:Tr PanelSplitterHelp}" />
 
         <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
       </Grid>
 
-      <!-- Dialogs over the panels; the transfer bar below stays usable (progress, Undo). -->
+      <!-- Dialogs over the panels; the transfer bar below stays usable (progress, Undo) with the mouse.
+           Tab cycles inside the top layer; MainWindow.axaml.cs moves the focus in and back out. -->
       <Panel Name="OverlayPanel" IsVisible="{Binding Overlay.IsOpen}" Background="#66000000">
-        <ContentControl Content="{Binding Overlay.Panel}" IsVisible="{Binding Overlay.HasPanel}">
+        <ContentControl Name="OverlayPanelLayer" Content="{Binding Overlay.Panel}" IsVisible="{Binding Overlay.HasPanel}"
+                        KeyboardNavigation.TabNavigation="Cycle">
           <ContentControl.DataTemplates>
             <DataTemplate DataType="vm:BackupsViewModel">
               <views:BackupsView />
@@ -50,7 +57,8 @@
             </DataTemplate>
           </ContentControl.DataTemplates>
         </ContentControl>
-        <Panel Background="#33000000" IsVisible="{Binding Overlay.HasDialog}">
+        <Panel Name="OverlayDialogLayer" Background="#33000000" IsVisible="{Binding Overlay.HasDialog}"
+               KeyboardNavigation.TabNavigation="Cycle">
           <views:ConfirmDialog DataContext="{Binding Overlay.Dialog}" />
         </Panel>
       </Panel>
