@@ -74,6 +74,13 @@ public sealed partial class CatalogViewModel : ObservableObject
     private Task OpenSelectedPageAsync() =>
         SelectedBook?.OpenPageCommand is { } cmd && cmd.CanExecute(null) ? cmd.ExecuteAsync(null) : Task.CompletedTask;
 
+    /// <summary>Ctrl+U on the selected row: upload (or update) it, same as the context menu item.</summary>
+    [RelayCommand]
+    private void UploadSelected()
+    {
+        if (SelectedBook?.UploadCommand is { } cmd && cmd.CanExecute(null)) cmd.Execute(null);
+    }
+
     public bool HasNoResults => _all.Count > 0 && Books.Count == 0;
 
     /// <summary>The catalog currently shown, or null before the first successful load.</summary>

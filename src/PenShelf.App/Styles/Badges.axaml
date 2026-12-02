@@ -15,14 +15,19 @@
   <!-- Filter label above a list: looks like the row badges, muted until selected. -->
   <Style Selector="ToggleButton.chip">
     <Setter Property="Margin" Value="0,0,6,6" />
-    <Setter Property="Padding" Value="8,3" />
+    <!-- 2px border reserved for the keyboard focus ring, so the chip does not change size when focused. -->
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="CornerRadius" Value="10" />
     <Setter Property="Background" Value="#80808080" />
     <Setter Property="Opacity" Value="0.55" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+        <Border Name="PART_Chip" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                 Padding="{TemplateBinding Padding}">
           <ContentPresenter Content="{TemplateBinding Content}" />
         </Border>
@@ -38,6 +43,11 @@
   </Style>
   <Style Selector="ToggleButton.chip:checked">
     <Setter Property="Opacity" Value="1" />
+  </Style>
+  <!-- Keyboard focus (WCAG 2.4.7): a ring in the text color, fully opaque even on a muted chip. -->
+  <Style Selector="ToggleButton.chip:focus-visible">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
   </Style>
 
   <!-- Colors per state, shared by badges and filter labels (Border.Background is the property both types use). -->

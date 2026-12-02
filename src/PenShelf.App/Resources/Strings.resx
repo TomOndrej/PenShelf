@@ -73,6 +73,7 @@
   <data name="CloseButton" xml:space="preserve"><value>Zavřít</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Zálohy</value></data>
   <data name="BackupsTitle" xml:space="preserve"><value>Zálohy souborů z tužky</value></data>
+  <data name="BackupsKeysHint" xml:space="preserve"><value>Klávesy: Delete smaže vybranou zálohu, Ctrl+R ji obnoví do tužky, Esc zavře.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>Zatím žádné zálohy. Vzniknou při smazání nebo aktualizaci knížky v tužce.</value></data>
   <data name="BackupsRetention" xml:space="preserve"><value>Zálohy starší než 30 dní se mažou automaticky.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Smazáno</value></data>
@@ -116,6 +117,7 @@
   <data name="A11yPenLoading" xml:space="preserve"><value>Načítání obsahu tužky</value></data>
   <data name="A11yPenCapacity" xml:space="preserve"><value>Zaplnění tužky</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Průběh přenosu</value></data>
+  <data name="PanelSplitterHelp" xml:space="preserve"><value>Šířka panelů: táhněte myší, nebo použijte šipky vlevo a vpravo.</value></data>
   <data name="A11yPanelSplitter" xml:space="preserve"><value>Šířka panelů</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Zavřít zprávu</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Obnovit do tužky: {0}</value></data>

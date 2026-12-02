@@ -29,6 +29,20 @@ public sealed partial class BackupsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasItems), nameof(IsEmpty))]
     public partial IReadOnlyList<BackupItemViewModel> Items { get; private set; } = [];
 
+    /// <summary>The row selected in the list; target of the Delete and Ctrl+R keys.</summary>
+    [ObservableProperty]
+    public partial BackupItemViewModel? SelectedItem { get; set; }
+
+    [RelayCommand]
+    private void RestoreSelected()
+    {
+        if (SelectedItem?.RestoreCommand is { } cmd && cmd.CanExecute(null)) cmd.Execute(null);
+    }
+
+    [RelayCommand]
+    private Task DeleteSelectedAsync() =>
+        SelectedItem?.DeleteCommand is { } cmd && cmd.CanExecute(null) ? cmd.ExecuteAsync(null) : Task.CompletedTask;
+
     public bool HasItems => Items.Count > 0;
     public bool IsEmpty => Items.Count == 0;
 

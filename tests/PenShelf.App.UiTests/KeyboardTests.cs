@@ -1,0 +1,215 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using PenShelf.App.Views;
+using static PenShelf.App.UiTests.Fakes.TestCatalog;
+using static PenShelf.App.UiTests.MainWindowTests;
+
+namespace PenShelf.App.UiTests;
+
+/// <summary>
+/// Everything works without a mouse (WCAG 2.1.1 Keyboard) and the focus goes where the user expects
+/// (2.4.3 Focus Order, 2.4.7 Focus Visible).
+/// </summary>
+public sealed class KeyboardTests
+{
+    [AvaloniaFact]
+    public async Task CtrlU_UploadsTheSelectedBook()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(CtrlU_UploadsTheSelectedBook));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "Není v tužce");
+
+        ui.FocusRow(ui.CatalogRow(VelkaKnihaHer));
+        ui.PressKey(Key.U, PhysicalKey.U, RawInputModifiers.Control);
+
+        await WaitForMatchedPen(ui, VelkaKnihaHer, "V tužce");
+        Assert.True(File.Exists(pen.PathOf("velka_kniha_her_3000.bnl")));
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlU_OnABookAlreadyOnThePen_DoesNothing()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(CtrlU_OnABookAlreadyOnThePen_DoesNothing));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        ui.FocusRow(ui.CatalogRow(Doprava));
+        ui.PressKey(Key.U, PhysicalKey.U, RawInputModifiers.Control);
+
+        Assert.False(ui.Host.MainViewModel.Transfers.HasActive);
+        Assert.Equal("V tužce", ui.CatalogBadge(Doprava));
+    }
+
+    [AvaloniaFact]
+    public async Task DeleteKey_AsksFirst_FocusesCancel_AndEscReturnsToTheRow()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(DeleteKey_AsksFirst_FocusesCancel_AndEscReturnsToTheRow));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        var row = ui.PenRow("neznama.bnl");
+        ui.FocusRow(row);
+        ui.PressKey(Key.Delete, PhysicalKey.Delete);
+
+        await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
+        // The safe button has the focus, so a stray Enter does not delete anything.
+        await ui.WaitUntil(() => ui.Focused is Button { Name: "CancelButton" }, "focus on Cancel");
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.Dialog is null, "dialog closed");
+        await ui.WaitUntil(() => ReferenceEquals(ui.Focused, row), "focus back on the row");
+        Assert.True(File.Exists(pen.PathOf("neznama.bnl")));
+    }
+
+    [AvaloniaFact]
+    public async Task DeleteKey_Confirmed_MovesFocusBackToTheList()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(DeleteKey_Confirmed_MovesFocusBackToTheList));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        ui.FocusRow(ui.PenRow("neznama.bnl"));
+        ui.PressKey(Key.Delete, PhysicalKey.Delete);
+        await ui.WaitUntil(() => ui.Focused is Button { Name: "CancelButton" }, "focus on Cancel");
+        ui.PressKey(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+        Assert.Equal("ConfirmButton", ui.Focused?.Name);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+
+        await ui.WaitUntil(() => !File.Exists(pen.PathOf("neznama.bnl")), "file deleted");
+        // The row is gone; the focus must not be lost with it.
+        await ui.WaitUntil(() => ui.Focused?.FindAncestorOfType<PenPanel>() is not null, "focus back in the pen list");
+    }
+
+    [AvaloniaFact]
+    public async Task CtrlB_OpensBackups_TabStaysInside_EscReturnsFocus()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(CtrlB_OpensBackups_TabStaysInside_EscReturnsFocus));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Click(ui.SearchBox);
+        Assert.Same(ui.SearchBox, ui.Focused);
+
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupsPanel is not null, "backups open");
+        await ui.WaitUntil(() => ui.Focused?.FindAncestorOfType<BackupsView>() is not null, "focus in the backups panel");
+
+        for (var i = 0; i < 6; i++)
+        {
+            ui.PressKey(Key.Tab, PhysicalKey.Tab);
+            Assert.NotNull(ui.Focused?.FindAncestorOfType<BackupsView>());
+        }
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.BackupsPanel is null, "backups closed");
+        await ui.WaitUntil(() => ReferenceEquals(ui.Focused, ui.SearchBox), "focus back in the search box");
+    }
+
+    [AvaloniaFact]
+    public async Task Backups_TabReachesTheRowButtons_AndTheKeysActOnThatRow()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Backups_TabReachesTheRowButtons_AndTheKeysActOnThatRow));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        foreach (var name in new[] { "neznama.bnl", "Zverolekar.bnl" })
+            await ui.Host.Backups.CreateAsync(pen.Root, name,
+                new Core.Backups.BackupInfo(name, "ALBI", Core.Backups.BackupReason.Deleted), null, CancellationToken.None);
+
+        ui.PressKey(Key.B, PhysicalKey.B, RawInputModifiers.Control);
+        await ui.WaitUntil(() => ui.BackupRows().Count == 2, "two backups listed");
+        Assert.True(ui.ShowsTextStartingWith("Klávesy: Delete smaže vybranou zálohu"));
+
+        // Close, row 1, its two buttons, row 2, its two buttons.
+        var names = new List<string?>();
+        for (var i = 0; i < 6; i++)
+        {
+            ui.PressKey(Key.Tab, PhysicalKey.Tab);
+            names.Add(ui.Focused is Button b ? Avalonia.Automation.AutomationProperties.GetName(b) : ui.Focused?.GetType().Name);
+        }
+        var second = ((ViewModels.BackupItemViewModel)ui.BackupRows()[1].DataContext!).Title;
+        Assert.Contains($"Obnovit do tužky: {second}", names);
+        Assert.Contains($"Smazat zálohu: {second}", names);
+
+        // Focus on the second row's delete button selected that row, so Delete asks about this backup.
+        await ui.WaitUntil(() => ui.Focused is Button b
+            && Avalonia.Automation.AutomationProperties.GetName(b) == $"Smazat zálohu: {second}", "on the delete button");
+        ui.PressKey(Key.Delete, PhysicalKey.Delete);
+        await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
+        Assert.True(ui.ShowsTextStartingWith($"Záloha „{second}“"));
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        await ui.WaitUntil(() => ui.Dialog is null, "dialog closed");
+
+        // Ctrl+R restores the selected backup to the pen.
+        ui.PressKey(Key.R, PhysicalKey.R, RawInputModifiers.Control);
+        await ui.WaitUntil(() => File.Exists(pen.PathOf(second)), "backup restored to the pen");
+    }
+
+    [AvaloniaFact]
+    public async Task PanelSplitter_ShowsTheResizeCursor_AndArrowKeysChangeTheWidth()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(PanelSplitter_ShowsTheResizeCursor_AndArrowKeysChangeTheWidth));
+        var splitter = ui.Single<GridSplitter>();
+        Assert.NotNull(splitter.Cursor);
+        Assert.NotNull(ToolTip.GetTip(splitter));
+
+        var catalog = ui.Single<CatalogPanel>();
+        var before = catalog.Bounds.Width;
+        splitter.Focus(NavigationMethod.Tab);
+        for (var i = 0; i < 5; i++) ui.PressKey(Key.Right, PhysicalKey.ArrowRight);
+        await ui.WaitUntil(() => catalog.Bounds.Width > before, "catalog panel wider");
+    }
+
+    [AvaloniaFact]
+    public async Task F5_ReloadsTheCatalog()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(F5_ReloadsTheCatalog));
+        var before = ui.Server.Requests.Count;
+
+        ui.PressKey(Key.F5, PhysicalKey.F5);
+
+        await ui.WaitUntil(() => ui.Server.Requests.Count > before, "catalog requested again");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.F10, PhysicalKey.F10, RawInputModifiers.Shift)]
+    [InlineData(Key.Apps, PhysicalKey.ContextMenu, RawInputModifiers.None)]
+    public async Task ContextMenuKeys_OpenTheMenuOfTheFocusedRow(Key key, PhysicalKey physical, RawInputModifiers modifiers)
+    {
+        await using var ui = await UiSession.StartAsync(nameof(ContextMenuKeys_OpenTheMenuOfTheFocusedRow) + "-" + key);
+        var row = ui.CatalogRow(Atlas);
+        ui.FocusRow(row);
+
+        ui.PressKey(key, physical, modifiers);
+
+        var menu = row.GetVisualDescendants().OfType<Control>().Select(c => c.ContextMenu).First(m => m is not null)!;
+        await ui.WaitUntil(() => menu.IsOpen, "context menu open");
+    }
+
+    [AvaloniaFact]
+    public async Task FilterChip_ShowsAFocusRing_WhenTabbedTo()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(FilterChip_ShowsAFocusRing_WhenTabbedTo));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        var chip = ui.Single<CatalogPanel>().GetVisualDescendants().OfType<ToggleButton>()
+            .First(b => b.Classes.Contains("chip") && b.IsEffectivelyVisible);
+        var border = chip.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Chip");
+        Assert.Equal(Colors.Transparent, ((ISolidColorBrush)border.BorderBrush!).Color);
+
+        ui.Click(ui.SearchBox);
+        ui.PressKey(Key.Tab, PhysicalKey.Tab);
+
+        Assert.Same(chip, ui.Focused);
+        Assert.NotEqual(Colors.Transparent, ((ISolidColorBrush)border.BorderBrush!).Color);
+        ui.Screenshot("chip-focus");
+    }
+}

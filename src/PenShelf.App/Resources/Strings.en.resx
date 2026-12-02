@@ -73,6 +73,7 @@
   <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
   <data name="BackupsButton" xml:space="preserve"><value>Backups</value></data>
   <data name="BackupsTitle" xml:space="preserve"><value>Backups of pen files</value></data>
+  <data name="BackupsKeysHint" xml:space="preserve"><value>Keys: Delete deletes the selected backup, Ctrl+R restores it to the pen, Esc closes.</value></data>
   <data name="BackupsEmpty" xml:space="preserve"><value>No backups yet. They are made when a book is deleted or updated on the pen.</value></data>
   <data name="BackupsRetention" xml:space="preserve"><value>Backups older than 30 days are deleted automatically.</value></data>
   <data name="BackupReasonDeleted" xml:space="preserve"><value>Deleted</value></data>
@@ -116,6 +117,7 @@
   <data name="A11yPenLoading" xml:space="preserve"><value>Loading the pen content</value></data>
   <data name="A11yPenCapacity" xml:space="preserve"><value>Pen space used</value></data>
   <data name="A11yTransferProgress" xml:space="preserve"><value>Transfer progress</value></data>
+  <data name="PanelSplitterHelp" xml:space="preserve"><value>Panel width: drag with the mouse, or use the left and right arrow keys.</value></data>
   <data name="A11yPanelSplitter" xml:space="preserve"><value>Panel width</value></data>
   <data name="A11yDismissMessage" xml:space="preserve"><value>Dismiss message</value></data>
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Restore to pen: {0}</value></data>

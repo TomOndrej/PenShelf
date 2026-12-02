@@ -180,6 +180,22 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     [ObservableProperty]
     public partial IReadOnlyList<PenFileViewModel> Files { get; private set; } = [];
 
+    /// <summary>The row selected in the list; target of the Delete and Ctrl+U keys.</summary>
+    [ObservableProperty]
+    public partial PenFileViewModel? SelectedFile { get; set; }
+
+    /// <summary>Delete on the selected row: same as the context menu item (asks first).</summary>
+    [RelayCommand]
+    private Task DeleteSelectedAsync() =>
+        SelectedFile?.DeleteCommand is { } cmd && cmd.CanExecute(null) ? cmd.ExecuteAsync(null) : Task.CompletedTask;
+
+    /// <summary>Ctrl+U on the selected row: replace an older version with the current one.</summary>
+    [RelayCommand]
+    private void UpdateSelected()
+    {
+        if (SelectedFile is { HasUpdate: true, UpdateCommand: var cmd } && cmd.CanExecute(null)) cmd.Execute(null);
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsLoaded))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
