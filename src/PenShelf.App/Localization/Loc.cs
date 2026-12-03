@@ -35,7 +35,11 @@ public static class Loc
         new("en-US", "English", "gb.png"),
     ];
 
+    /// <summary>The language of the neutral resources; tests and the app before start-up use it.</summary>
     public static UiLanguage Default => Languages[0];
+
+    /// <summary>The first start on an OS language the app does not have: English is the likeliest to be understood.</summary>
+    public static UiLanguage Fallback => Find("en") ?? Default;
 
     /// <summary>The language the UI shows now.</summary>
     public static UiLanguage Current { get; private set; } = Default;
@@ -51,14 +55,18 @@ public static class Loc
     public static event EventHandler? LanguageChanged;
 
     /// <summary>
-    /// The language to start with: "--lang &lt;code&gt;" wins over the saved choice, then the default
-    /// (Czech regardless of the OS language).
+    /// The language to start with: "--lang &lt;code&gt;" wins over the saved choice, then the OS language when
+    /// the app has it (any region: en-GB gives English), otherwise <see cref="Fallback"/>.
     /// </summary>
-    public static UiLanguage ResolveLanguage(string[] args, string? saved)
+    /// <param name="system">The OS UI language; null skips the OS and gives <see cref="Default"/>, so tests
+    /// start in a known language.</param>
+    public static UiLanguage ResolveLanguage(string[] args, string? saved, CultureInfo? system = null)
     {
         var i = Array.IndexOf(args, "--lang");
         if (i >= 0 && i + 1 < args.Length && Find(args[i + 1]) is { } fromArgs) return fromArgs;
-        return Find(saved) ?? Default;
+        if (Find(saved) is { } fromSettings) return fromSettings;
+        if (system is null) return Default;
+        return Find(system.Name) ?? Find(system.TwoLetterISOLanguageName) ?? Fallback;
     }
 
     /// <summary>A supported language by culture name ("en-US") or two-letter code ("en"), case ignored.</summary>

@@ -61,6 +61,26 @@ public sealed partial class LocTests : IDisposable
         Assert.Equal("en-US", Loc.ResolveLanguage(["--lang"], saved: "en").CultureName);
     }
 
+    [Theory]
+    [InlineData("en-US", "en-US")]
+    [InlineData("en-GB", "en-US")]
+    [InlineData("cs-CZ", "cs-CZ")]
+    [InlineData("de-DE", "en-US")]
+    [InlineData("sk-SK", "en-US")]
+    [InlineData("", "en-US")]
+    public void Resolve_FirstStart_FollowsTheSystemLanguage_OtherwiseEnglish(string system, string expected)
+    {
+        Assert.Equal(expected, Loc.ResolveLanguage([], saved: null, new CultureInfo(system)).CultureName);
+    }
+
+    [Fact]
+    public void Resolve_SavedChoiceAndCommandLine_WinOverTheSystemLanguage()
+    {
+        var english = new CultureInfo("en-GB");
+        Assert.Equal("cs-CZ", Loc.ResolveLanguage([], saved: "cs-CZ", english).CultureName);
+        Assert.Equal("cs-CZ", Loc.ResolveLanguage(["--lang", "cs"], saved: null, english).CultureName);
+    }
+
     // ---- switching while running ----
 
     [Fact]
