@@ -116,7 +116,7 @@ public sealed class StatusAndScaleTests
             .Where(c => c is not ListBoxItem)
             .Where(c => c.TransformToVisual(ui.Window) is { } m && !window.Contains(new Rect(c.Bounds.Size).TransformToAABB(m)))
             .Select(Describe).ToList();
-        Assert.Empty(outside);
+        Assert.True(outside.Count == 0, string.Join(Environment.NewLine, outside));
 
         // Text without an ellipsis must not be cut off silently (trimmed text has the full version in a tooltip
         // and in the row name).
@@ -124,7 +124,7 @@ public sealed class StatusAndScaleTests
             .Where(t => t.IsEffectivelyVisible && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
                         && !string.IsNullOrEmpty(t.Text) && t.TextLayout.WidthIncludingTrailingWhitespace > t.Bounds.Width + 1)
             .Select(t => $"'{t.Text}' {t.TextLayout.WidthIncludingTrailingWhitespace:0} > {t.Bounds.Width:0}").ToList();
-        Assert.Empty(clipped);
+        Assert.True(clipped.Count == 0, string.Join(Environment.NewLine, clipped));
     }
 
     // ---- full titles ----
@@ -180,7 +180,7 @@ public sealed class StatusAndScaleTests
             "backups shown");
         Collect(small, ui, "backups");
 
-        Assert.Empty(small);
+        Assert.True(small.Count == 0, string.Join(Environment.NewLine, small));
     }
 
     private static void Collect(List<string> small, UiSession ui, string where)

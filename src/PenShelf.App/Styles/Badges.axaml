@@ -18,8 +18,11 @@
   <Style Selector="ToggleButton.chip">
     <Setter Property="Margin" Value="0,0,6,6" />
     <!-- The outer 2px border is the keyboard focus ring, so the chip does not change size when focused. -->
-    <!-- With the 2px ring and the 1px outline: 24px high, the minimum target size (WCAG 2.5.8). -->
+    <!-- At least 24px high, the minimum target size (WCAG 2.5.8). MinHeight, because the line height
+         depends on the platform font. -->
     <Setter Property="Padding" Value="6,1" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
@@ -31,7 +34,8 @@
                 CornerRadius="{TemplateBinding CornerRadius}">
           <Border Name="PART_Chip" Background="Transparent" CornerRadius="10" BorderThickness="1"
                   BorderBrush="{DynamicResource PenShelf.ChipOutline.Unknown}" Padding="{TemplateBinding Padding}">
-            <ContentPresenter Content="{TemplateBinding Content}" />
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
           </Border>
         </Border>
       </ControlTemplate>
