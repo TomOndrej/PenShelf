@@ -1,0 +1,67 @@
+# Accessibility
+
+PenShelf aims at **WCAG 2.2 level AA**, read for desktop software through WCAG2ICT, as required by **EN 301 549 v3.2.1, chapter 11 (Software)**. That is the standard behind the European Accessibility Act and the Czech act 99/2019 Sb. The app is usable with the keyboard alone, with a screen reader (Narrator on Windows), in high contrast and at 200 % text size.
+
+This page is for users and contributors: what the app supports, how to keep it that way, and what still has to be checked by hand.
+
+## Keyboard
+
+Every action works without a mouse. Tab moves between the parts of the window, the arrow keys move within a list, and the focus is always visible.
+
+| Where | Key | Action |
+| --- | --- | --- |
+| Anywhere | F5 | Reload the catalog and the pen |
+| | Ctrl+B | Open the backups |
+| | Ctrl+plus, Ctrl+minus, Ctrl+0 | Zoom in, zoom out, back to 100 % (also Ctrl + mouse wheel) |
+| | Esc | Close the open dialog or panel; the focus returns where it was |
+| Catalog list | Ctrl+U | Upload the selected book to the pen, or update it |
+| | Enter | Open the book's page on the web |
+| Pen list | Delete | Delete the selected file (asks first, keeps a backup) |
+| | Ctrl+U | Update the selected file to the catalog version |
+| Any list | Context menu key, Shift+F10 | Open the row's menu |
+| | Esc | Hide the tooltip with the full title |
+| Backups | Delete | Delete the selected backup |
+| | Ctrl+R | Restore the selected backup to the pen |
+| Panel splitter | Left, Right | Change the width of the panels |
+
+Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything.
+
+## Screen readers
+
+- Every control has a name, and list rows are read as one sentence: title, details and state (for example "Doprava, č. 1001 · 5 kB, V tužce").
+- Filter chips are toggle buttons: the reader announces whether a filter is on, without reading the check mark.
+- Status lines (what the list shows, the result of a transfer) are live regions. A new status is read when the reader is free; an error interrupts it. The progress percentage is not announced.
+- Covers are decorative and hidden from the reader.
+
+## Visual
+
+- Text meets 4.5:1 contrast and controls and focus rings 3:1, in the light, dark and both high contrast themes. The state of a badge or a filter is never shown by color alone.
+- The app follows the Windows high contrast setting while it runs.
+- The window zooms from 100 % to 200 %. It starts at the Windows text size (Settings › Accessibility › Text size). Headings wrap; a long title is shortened with "…" and its full text is in the row name and in a tooltip, which also opens when the row gets the keyboard focus.
+- Buttons and filter chips are at least 24×24 px.
+
+### Known limitations
+
+- Tooltips and context menus are separate popups and are not zoomed.
+- The zoom level is not saved; the next start follows the Windows text size again.
+- Screen reader support targets Windows (UI Automation, Narrator). VoiceOver (macOS) and Orca (Linux) are not tested yet.
+
+## Rules for contributors
+
+- **Names.** Every new control gets `AutomationProperties.Name` from the resx files (`{loc:Tr ...}`), in both languages. A list row binds its name to an `AccessibleName` property of its view model. `AccessibilityTests` fails for a control without a name.
+- **Colors.** Only from `Styles/Palette.axaml`, never hard-coded and never `Opacity` for meaning. Add a new color to all four theme variants; `ContrastTests` checks the pairs.
+- **Text.** Use the `h1`, `h2`, `caption` and `secondary` classes instead of font sizes. Text that must not be cut silently either wraps or has `TextTrimming` with the full text in a tooltip.
+- **Status.** A text that reports the result of something gets the `live` class (`error` for failures).
+- **Keyboard.** A new action needs a key or a reachable button, a new dialog goes through `OverlayHost`, and a new list attaches `views:ListKeyboard.IsEnabled="True"`.
+- **Size.** Buttons are at least 24×24 px (`StatusAndScaleTests`).
+- **Tests.** UI changes get UI tests; `KeyboardOnlyTests` walks the main scenario with the keyboard alone.
+
+## Manual check before a release
+
+Automated tests cover names, contrast, sizes and keyboard paths. A person still has to check:
+
+1. **Narrator** (Win+Ctrl+Enter): walk catalog › upload › pen › delete › backups › restore. Each row, button and dialog must be read with a sensible name, and the result of the delete must be read even while the focus stays in the list.
+2. **Accessibility Insights for Windows**: FastPass on the main window, the backups and a confirmation; no errors.
+3. **High contrast** (Win+Left Alt+Print Screen): switch it on and off while the app runs; everything stays readable.
+4. **Text size 200 %** in Windows settings, restart the app: nothing is cut off and every action is reachable.
+5. **Keyboard alone**: the same walk as in point 1, without touching the mouse.

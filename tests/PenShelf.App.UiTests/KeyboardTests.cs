@@ -32,6 +32,21 @@ public sealed class KeyboardTests
     }
 
     [AvaloniaFact]
+    public async Task TabIntoTheList_SelectsTheFocusedRow_SoItsKeysActOnIt()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TabIntoTheList_SelectsTheFocusedRow_SoItsKeysActOnIt));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Click(ui.SearchBox);
+        Assert.Null(ui.CatalogList.SelectedItem);
+
+        for (var i = 0; i < 10 && ui.Focused is not ListBoxItem; i++) ui.PressKey(Key.Tab, PhysicalKey.Tab);
+
+        var row = Assert.IsType<ListBoxItem>(ui.Focused);
+        Assert.Same(row.DataContext, ui.CatalogList.SelectedItem);
+    }
+
+    [AvaloniaFact]
     public async Task CtrlU_OnABookAlreadyOnThePen_DoesNothing()
     {
         await using var ui = await UiSession.StartAsync(nameof(CtrlU_OnABookAlreadyOnThePen_DoesNothing));

@@ -40,6 +40,10 @@ Katalog, obálky, stažené knížky a zálohy se ukládají do uživatelské sl
 
 Aplikace zapisuje log do `%LOCALAPPDATA%\PenShelf\logs` (denní soubory, uchovávají se týden; `--verbose` přidá ladicí zprávy). Nic se nikam neodesílá. Tlačítko **?** vedle nadpisu katalogu nebo okno, které se objeví po neočekávané chybě, umožní zkopírovat report (verze aplikace, systém, chyba a konec logu, se skrytou cestou k uživatelské složce) a otevřít předvyplněné [hlášení na GitHubu](https://github.com/TomOndrej/PenShelf/issues/new). Reporty o pádech se ukládají i jako `crash-*.txt` ve stejné složce.
 
+## Přístupnost
+
+PenShelf jde ovládat jen klávesnicí i s Narrátorem, ve vysokém kontrastu a s přiblížením až na 200 % (cíl: WCAG 2.2 AA / EN 301 549). Klávesové zkratky, známá omezení a pravidla pro přispěvatele jsou v [docs/accessibility.md](docs/accessibility.md) (anglicky).
+
 ## Licence
 
 [MIT](LICENSE)

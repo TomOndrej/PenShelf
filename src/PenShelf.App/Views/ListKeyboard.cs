@@ -13,8 +13,8 @@ namespace PenShelf.App.Views;
 /// <list type="bullet">
 /// <item>The context menu key and Shift+F10 open the menu of the focused row. The menu sits on the row content,
 /// which never sees the request raised by the focused row container; Avalonia does not map Shift+F10 at all.</item>
-/// <item>Focusing a control inside a row (Tab onto a row button) selects the row, so the keys of the list act on
-/// the row the user is on.</item>
+/// <item>A row reached with Tab, or a control inside a row (a row button), selects the row, so the keys of the list
+/// act on the row the user is on.</item>
 /// <item>When the focus is lost with the list (the pen list hides while it reloads, e.g. after deleting the focused
 /// row), it comes back to the row now at the same position once the list is shown again.</item>
 /// <item>A row reached with the keyboard whose title is cut short ("…") shows its tooltip with the full text,
@@ -88,7 +88,13 @@ public static class ListKeyboard
         CloseTip(list);
         if (e.Source is ListBoxItem focusedRow)
         {
-            if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional) OpenTip(list, focusedRow);
+            if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional)
+            {
+                // Tab into the list focuses a row without selecting it; the keys of the list act on the selection.
+                if (list.IndexFromContainer(focusedRow) is var rowIndex and >= 0 && list.SelectedIndex != rowIndex)
+                    list.SelectedIndex = rowIndex;
+                OpenTip(list, focusedRow);
+            }
             return;
         }
 
