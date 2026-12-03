@@ -12,10 +12,15 @@ public sealed class FakeServer(TestCatalog catalog) : HttpMessageHandler
 {
     public ConcurrentQueue<string> Requests { get; } = new();
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    /// <summary>When set, book downloads never answer until they are cancelled, e.g. an upload running at exit.</summary>
+    public bool HoldBooks { get; set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var url = request.RequestUri!.ToString();
         Requests.Enqueue(url);
+        if (HoldBooks && url.EndsWith(".bnl", StringComparison.Ordinal))
+            await Task.Delay(Timeout.Infinite, ct);
 
         HttpResponseMessage response;
         if (url == TestCatalog.Url)
@@ -37,7 +42,7 @@ public sealed class FakeServer(TestCatalog catalog) : HttpMessageHandler
             response = new HttpResponseMessage(HttpStatusCode.NotFound);
         }
         response.RequestMessage = request;
-        return Task.FromResult(response);
+        return response;
     }
 }
 

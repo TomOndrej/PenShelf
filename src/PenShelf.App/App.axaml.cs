@@ -29,7 +29,8 @@ public partial class App : Application
             host.MainViewModel.Zoom = MainWindowViewModel.SnapZoom(SystemTextScale.Read());
             var window = new MainWindow { DataContext = host.MainViewModel };
             desktop.MainWindow = window;
-            desktop.Exit += (_, _) => host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            // Lets a running upload be cancelled and its partial file removed, but never keeps the process alive.
+            desktop.Exit += (_, _) => host.Shutdown(TimeSpan.FromSeconds(30));
             window.Opened += (_, _) =>
             {
                 if (CrashHandler.TakePendingReport() is { } report)

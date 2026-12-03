@@ -54,6 +54,7 @@ public sealed class AppHost : IAsyncDisposable
     private readonly IUrlLauncher _launcher;
     private readonly IProblemReportShell _shell;
     private readonly EventHandler _languageChanged;
+    private int _disposed;
 
     private AppHost(AppHostOptions options, Func<TopLevel?> mainWindow)
     {
@@ -122,12 +123,39 @@ public sealed class AppHost : IAsyncDisposable
         return Catalog.InitializeAsync();
     }
 
+    /// <summary>
+    /// Stops the host from the UI thread when the app exits, which must block until it is done.
+    /// Returns false when it did not finish within <paramref name="timeout"/>; the process exits anyway.
+    /// </summary>
+    public bool Shutdown(TimeSpan timeout)
+    {
+        // Waiting on DisposeAsync here would deadlock: the UI thread is blocked, and an await resuming
+        // on its synchronization context never runs. Off that thread nothing needs it.
+        var stopping = Task.Run(() => DisposeAsync().AsTask());
+        try
+        {
+            if (stopping.Wait(timeout))
+            {
+                _log.LogInformation("Stopped");
+                return true;
+            }
+            _log.LogWarning("Stopping did not finish within {Timeout}; exiting anyway", timeout);
+        }
+        catch (AggregateException ex)
+        {
+            _log.LogError(ex.InnerException ?? ex, "Stopping failed");
+        }
+        return false;
+    }
+
     public async ValueTask DisposeAsync()
     {
+        // Shutdown and a test's own cleanup may both dispose; the watcher's token cannot be cancelled twice.
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         Loc.LanguageChanged -= _languageChanged;
         // Cancels a running upload; the writer removes its partial file from the pen.
-        await _transfers.DisposeAsync();
-        await Watcher.DisposeAsync();
+        await _transfers.DisposeAsync().ConfigureAwait(false);
+        await Watcher.DisposeAsync().ConfigureAwait(false);
         _http.Dispose();
     }
 }
