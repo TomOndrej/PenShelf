@@ -1,7 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using PenShelf.App.Diagnostics;
 using PenShelf.App.Localization;
 using PenShelf.Core;
+using PenShelf.Core.Settings;
 
 namespace PenShelf.App;
 
@@ -10,8 +12,10 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        Loc.ApplyCulture(args);
         AppLog.Start(AppPaths.Default, args);
+        var saved = new UserSettingsStore(AppPaths.Default, AppLog.For("Settings")).Load();
+        // Read before SetLanguage changes it: on the first start the app follows the OS language if it has it, else English.
+        Loc.SetLanguage(Loc.ResolveLanguage(args, saved.Language, CultureInfo.CurrentUICulture));
         CrashHandler.InstallProcessHandlers();
         try
         {

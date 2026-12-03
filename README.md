@@ -15,7 +15,7 @@ A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-
 - **Upload**: downloads the book (verified by SHA-256, cached locally) and copies it to the pen with verification. Uploads run one after another in a queue.
 - **Update and delete**: updating a book replaces its older version on the pen; deleting asks for confirmation. Every file removed from the pen is first saved to a verified local backup. It can be undone right away or restored from the Backups list for 30 days.
 - **Filters**: search and clickable badge filters in both panels.
-- Czech and English UI; works offline with the cached catalog.
+- Czech and English UI, switchable while running; works offline with the cached catalog.
 
 ## Tech
 
@@ -29,8 +29,8 @@ A desktop app for managing books on the Albi talking pen ("Albi tužka"). A two-
 ## Running
 
 ```
-dotnet run --project src/PenShelf.App            # Czech UI (default)
-dotnet run --project src/PenShelf.App -- --lang en
+dotnet run --project src/PenShelf.App            # last chosen language; first start: OS language, else English
+dotnet run --project src/PenShelf.App -- --lang cs  # this run only
 dotnet test                                       # all tests
 ```
 

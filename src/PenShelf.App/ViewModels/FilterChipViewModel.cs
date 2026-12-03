@@ -19,11 +19,13 @@ public enum BadgeKind
 /// <summary>A clickable label above a list: shows how many rows carry it and filters the list when selected.</summary>
 public sealed partial class FilterChipViewModel : ObservableObject
 {
-    private readonly string _label;
+    private readonly string _resourceKey;
+    private string _label;
 
     public FilterChipViewModel(BadgeKind kind, string resourceKey)
     {
         Kind = kind;
+        _resourceKey = resourceKey;
         _label = Loc.Get(resourceKey);
     }
 
@@ -58,6 +60,14 @@ public sealed partial class FilterChipViewModel : ObservableObject
 
     public void SetCount(int count) => Count = count;
 
+    /// <summary>Reads the label again after a language change.</summary>
+    public void RefreshTexts()
+    {
+        _label = Loc.Get(_resourceKey);
+        OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(AccessibleName));
+    }
+
     partial void OnIsSelectedChanged(bool value) => SelectionChanged?.Invoke(this, EventArgs.Empty);
 }
 
@@ -73,6 +83,12 @@ public sealed class FilterChips
     public IReadOnlyList<FilterChipViewModel> Items { get; }
 
     public event EventHandler? SelectionChanged;
+
+    /// <summary>Reads the labels again after a language change.</summary>
+    public void RefreshTexts()
+    {
+        foreach (var chip in Items) chip.RefreshTexts();
+    }
 
     /// <summary>
     /// Filters the rows by the search and the selected labels, and updates the label counts (rows matching the search).

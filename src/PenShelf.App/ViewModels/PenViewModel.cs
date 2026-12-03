@@ -32,7 +32,6 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private readonly IPrefixReader _prefixReader = new FilePrefixReader();
     private int _loadVersion;
     private PenContent? _content;
-    private string _contentStatus = "";
     private CancellationTokenSource? _matchCts;
     private HashSet<string> _currentBookIds = new(StringComparer.Ordinal);
     private HashSet<string> _olderBookIds = new(StringComparer.Ordinal);
@@ -40,7 +39,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
     private IReadOnlyDictionary<string, IReadOnlyList<PenFile>> _replaceable =
         new Dictionary<string, IReadOnlyList<PenFile>>();
     private List<PenFileViewModel> _allFiles = [];
-    private string _status = "";
+    /// <summary>Builds the status line; kept as a function so a language change can rebuild it.</summary>
+    private Func<string> _status = () => "";
+    private string? _messageKey = "PenNotConnected";
 
     /// <summary>
     /// Root of the pen whose content has been matched; the book sets above belong to it. Kept while the same pen
@@ -254,16 +255,52 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         UpdateStatusText();
     }
 
-    private void SetStatus(string status)
+    private void SetStatus(Func<string> status)
     {
         _status = status;
         UpdateStatusText();
     }
 
-    private void UpdateStatusText() =>
-        StatusText = Files.Count < _allFiles.Count && _status.Length > 0
-            ? $"{Loc.Format("BooksFiltered", Files.Count, _allFiles.Count)} · {_status}"
-            : _status;
+    private void UpdateStatusText()
+    {
+        var status = _status();
+        StatusText = Files.Count < _allFiles.Count && status.Length > 0
+            ? $"{Loc.Format("BooksFiltered", Files.Count, _allFiles.Count)} · {status}"
+            : status;
+    }
+
+    private void SetMessage(string? key)
+    {
+        _messageKey = key;
+        Message = key is null ? null : Loc.Get(key);
+    }
+
+    /// <summary>Rebuilds the composed texts after a language change; the pen is not read again.</summary>
+    public void RefreshTexts()
+    {
+        SetMessage(_messageKey);
+        if (_content is not null) UpdateCapacity(_content);
+        foreach (var row in _allFiles) row.RefreshTexts();
+        Chips.RefreshTexts();
+        UpdateStatusText();
+        _backupsPanel?.RefreshTexts();
+    }
+
+    private void UpdateCapacity(PenContent content)
+    {
+        var culture = Loc.Culture;
+        CapacityText = Loc.Format("PenFreeSpace",
+            SizeFormat.Auto(content.FreeBytes, culture), SizeFormat.Auto(content.TotalBytes, culture));
+        UsedPercent = content.TotalBytes > 0 ? 100.0 * content.UsedBytes / content.TotalBytes : 0;
+    }
+
+    /// <summary>Number and size of the books, and whether a firmware update waits on the pen.</summary>
+    private static string ContentStatus(PenContent content)
+    {
+        var status = Loc.Format("PenFilesSummary", content.Files.Count,
+            SizeFormat.Auto(content.BooksBytes, Loc.Culture));
+        return content.UpdateFilePresent ? $"{status} · {Loc.Get("PenUpdatePending")}" : status;
+    }
     public string PenTitle => SelectedPen?.DisplayName ?? "";
 
     private void HandlePensChanged(IReadOnlyList<PenDrive> pens)
@@ -296,8 +333,8 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         var version = ++_loadVersion;
         CancelMatching();
         State = PenPanelState.Loading;
-        Message = null;
-        SetStatus(Loc.Get("PenLoading"));
+        SetMessage(null);
+        SetStatus(() => Loc.Get("PenLoading"));
 
         try
         {
@@ -308,16 +345,10 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("cs-CZ"), ignoreCase: true);
             _allFiles = content.Files.OrderBy(f => f.Name, comparer).Select(f => new PenFileViewModel(f, _covers, this)).ToList();
 
-            var culture = CultureInfo.CurrentCulture;
-            CapacityText = Loc.Format("PenFreeSpace",
-                SizeFormat.Auto(content.FreeBytes, culture), SizeFormat.Auto(content.TotalBytes, culture));
-            UsedPercent = content.TotalBytes > 0 ? 100.0 * content.UsedBytes / content.TotalBytes : 0;
-
-            var status = Loc.Format("PenFilesSummary", _allFiles.Count, SizeFormat.Auto(content.BooksBytes, culture));
-            _contentStatus = content.UpdateFilePresent ? $"{status} · {Loc.Get("PenUpdatePending")}" : status;
-            Message = _allFiles.Count == 0 ? Loc.Get("PenNoBooks") : null;
+            UpdateCapacity(content);
+            SetMessage(_allFiles.Count == 0 ? "PenNoBooks" : null);
             State = PenPanelState.Loaded;
-            SetStatus(_contentStatus);
+            SetStatus(() => ContentStatus(content));
             ApplyFilter();
 
             StartMatching();
@@ -345,7 +376,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         var progress = new Progress<MatchProgress>(p =>
         {
             if (!cts.IsCancellationRequested)
-                SetStatus($"{_contentStatus} · {Loc.Format("MatchVerifying", p.Done, p.Total)}");
+                SetStatus(() => $"{ContentStatus(content)} · {Loc.Format("MatchVerifying", p.Done, p.Total)}");
         });
 
         try
@@ -367,7 +398,7 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
             _matchedRoot = pen.Root;
             RaiseChanged();
 
-            SetStatus($"{_contentStatus} · {Summary(matches)}");
+            SetStatus(() => $"{ContentStatus(content)} · {Summary(matches)}");
             ApplyFilter(); // rows now have labels and titles to search
         }
         catch (OperationCanceledException)
@@ -407,9 +438,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         ForgetMatches();
         _content = null;
         _allFiles = [];
-        SetStatus("");
+        SetStatus(() => "");
         ApplyFilter();
-        Message = Loc.Get("PenDisconnected");
+        SetMessage("PenDisconnected");
         State = PenPanelState.Error;
         // The pen most likely vanished; let the watcher notice without waiting for the next tick.
         _ = _watcher.CheckNowAsync();
@@ -424,9 +455,9 @@ public sealed partial class PenViewModel : ObservableObject, IUploadTarget, IPen
         _allFiles = [];
         CapacityText = "";
         UsedPercent = 0;
-        SetStatus("");
+        SetStatus(() => "");
         ApplyFilter();
-        Message = Loc.Get("PenNotConnected");
+        SetMessage("PenNotConnected");
         State = PenPanelState.NoPen;
     }
 }

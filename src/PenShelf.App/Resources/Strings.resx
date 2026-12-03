@@ -124,4 +124,5 @@
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Obnovit do tužky: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Text reportu</value></data>
   <data name="A11yDeleteBackup" xml:space="preserve"><value>Smazat zálohu: {0}</value></data>
+  <data name="A11yLanguage" xml:space="preserve"><value>Jazyk aplikace</value></data>
 </root>

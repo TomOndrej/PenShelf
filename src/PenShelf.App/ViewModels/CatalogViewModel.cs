@@ -156,6 +156,16 @@ public sealed partial class CatalogViewModel : ObservableObject
         UpdateStatus();
     }
 
+    /// <summary>Rebuilds the composed texts after a language change.</summary>
+    public void RefreshTexts()
+    {
+        foreach (var row in _all) row.RefreshTexts();
+        Chips.RefreshTexts();
+        if (ErrorText is not null) ErrorText = Loc.Get("ErrorNoCatalog");
+        else if (_catalog is null) StatusText = Loc.Get("StatusLoading");
+        else UpdateStatus();
+    }
+
     private void UpdateStatus()
     {
         if (_catalog is null) return;

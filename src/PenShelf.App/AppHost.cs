@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PenShelf.App.Diagnostics;
+using PenShelf.App.Localization;
 using PenShelf.App.Services;
 using PenShelf.App.ViewModels;
 using PenShelf.Core;
@@ -10,6 +11,7 @@ using PenShelf.Core.Catalog;
 using PenShelf.Core.Images;
 using PenShelf.Core.Library;
 using PenShelf.Core.Pen;
+using PenShelf.Core.Settings;
 using PenShelf.Core.Transfers;
 
 namespace PenShelf.App;
@@ -51,6 +53,7 @@ public sealed class AppHost : IAsyncDisposable
     private readonly OverlayHost _overlay;
     private readonly IUrlLauncher _launcher;
     private readonly IProblemReportShell _shell;
+    private readonly EventHandler _languageChanged;
 
     private AppHost(AppHostOptions options, Func<TopLevel?> mainWindow)
     {
@@ -79,9 +82,14 @@ public sealed class AppHost : IAsyncDisposable
         Pen = new PenViewModel(Watcher, Catalog, covers, _transfers, Backups, overlay);
         uploadTarget.Inner = Pen;
 
+        var language = new LanguageViewModel(new UserSettingsStore(options.Paths, logs.CreateLogger<UserSettingsStore>()));
         MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay,
-            () => ShowProblemReport(ProblemReportKind.UserReport));
+            language, () => ShowProblemReport(ProblemReportKind.UserReport));
         Catalog.ReportProblemCommand = MainViewModel.ReportProblemCommand;
+
+        // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
+        _languageChanged = (_, _) => MainViewModel.RefreshTexts();
+        Loc.LanguageChanged += _languageChanged;
     }
 
     public CatalogViewModel Catalog { get; }
@@ -116,6 +124,7 @@ public sealed class AppHost : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Loc.LanguageChanged -= _languageChanged;
         // Cancels a running upload; the writer removes its partial file from the pen.
         await _transfers.DisposeAsync();
         await Watcher.DisposeAsync();

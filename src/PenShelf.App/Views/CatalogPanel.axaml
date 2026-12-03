@@ -5,17 +5,17 @@
              xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.CatalogPanel"
              x:DataType="vm:CatalogViewModel">
-  <DockPanel Margin="16,16,10,8">
-    <!-- Header: title + refresh -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-      <TextBlock Text="{loc:Tr CatalogHeader}" Classes="h1" VerticalAlignment="Center"
-                 AutomationProperties.HeadingLevel="1" />
-      <Button Grid.Column="1" Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
+  <DockPanel Margin="16,8,10,8">
+    <!-- Header: title, refresh, problem report; the buttons move below the title when narrow. -->
+    <views:HeaderPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <TextBlock Text="{loc:Tr CatalogHeader}" Classes="h1"
+                 TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="1" />
+      <Button Content="{loc:Tr RefreshButton}" Command="{Binding RefreshCommand}"
               ToolTip.Tip="F5" AutomationProperties.AcceleratorKey="F5" />
-      <Button Grid.Column="2" Name="ReportProblemButton" Content="?" Margin="8,0,0,0" Padding="10,5"
+      <Button Name="ReportProblemButton" Content="?" Padding="10,5"
               ToolTip.Tip="{loc:Tr ReportProblemTip}" AutomationProperties.Name="{loc:Tr ReportProblemTip}"
               Command="{Binding ReportProblemCommand}" />
-    </Grid>
+    </views:HeaderPanel>
 
     <TextBox DockPanel.Dock="Top" Margin="0,0,0,8"
              Text="{Binding SearchQuery}"

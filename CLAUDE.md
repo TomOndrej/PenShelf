@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is the book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog). On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is Czech by default, with English as the secondary language.
+PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm) for the Albi talking pen. On the left is the book catalog from [albi-katalog](https://github.com/TomOndrej/albi-katalog). On the right is the content of a connected pen. The pen is a FAT32 USB disk labelled `ALBI` that holds `*.bnl` book files in its root. The UI is in Czech and English; on the first start it follows the OS language, else English.
 
 ## Commands
 
@@ -10,13 +10,13 @@ PenShelf is a two-panel desktop app (.NET 11, Avalonia 12, CommunityToolkit.Mvvm
 dotnet build -c Release                       # warnings are errors (Directory.Build.props)
 dotnet test -c Release                        # all three test projects
 dotnet test tests/PenShelf.Core.Tests -c Release --filter "FullyQualifiedName~BackupTests"
-dotnet run --project src/PenShelf.App         # Czech UI
-dotnet run --project src/PenShelf.App -- --lang en
+dotnet run --project src/PenShelf.App         # last chosen UI language; first start: the OS language if supported, else English
+dotnet run --project src/PenShelf.App -- --lang en   # overrides the saved choice for this run
 ```
 
 - Stop a running `PenShelf.exe` before building. Otherwise the App DLL is locked and the build fails.
 - `PENSHELF_CATALOG_URL` overrides the catalog URL.
-- App data lives in `%LOCALAPPDATA%\PenShelf` (catalog cache, covers, downloaded books, backups). On macOS and Linux it is the matching per-user folder (`AppPaths`).
+- App data lives in `%LOCALAPPDATA%\PenShelf` (catalog cache, covers, downloaded books, backups, `settings.json`). On macOS and Linux it is the matching per-user folder (`AppPaths`).
 - Package versions are managed centrally in `Directory.Packages.props`.
 
 ## Tests
@@ -74,7 +74,11 @@ dotnet run --project src/PenShelf.App -- --lang en
 
 **Diagnostics.** Core classes take an optional `ILogger` (default `NullLogger`), and `AppHost` passes them `AppHostOptions.LoggerFactory`. `AppLog` writes daily files to `AppPaths.LogsDirectory`. `CrashHandler` logs unhandled errors and saves `crash-*.txt`. `AvaloniaLogSink` adds Avalonia's own warnings and errors (e.g. broken bindings) to the same log. Nothing is sent anywhere: `ProblemReport` builds the text the user copies, with the profile folder redacted, and a pre-filled GitHub issue link. Log messages must not contain personal data.
 
-**Localization.** All texts live in `Resources/Strings.resx` (Czech) and `Strings.en.resx`, and are read through `Loc.Get/Format` in C# and `{loc:Tr Key}` in XAML. Every new key goes into both files.
+**Localization.** All texts live in `Resources/Strings.resx` (Czech, the neutral language) and `Strings.<code>.resx`, and are read through `Loc.Get/Format` in C# and `{loc:Tr Key}` in XAML. Every new key goes into every file; `LocTests` checks that each language has all keys with the same `{n}` placeholders.
+- The language switches while the app runs (picker in its own row at the top right of `MainWindow`, `LanguageViewModel`) and is saved in `settings.json` (`UserSettingsStore`); `--lang` overrides it for one run. Without a saved choice the app starts in the OS UI language when it has it (any region), otherwise in English. Tests start in Czech (`Loc.Default`, the neutral resources).
+- `{loc:Tr}` is a binding that follows `Loc.LanguageChanged`. Texts a view model composes must be rebuildable: `AppHost` calls `MainWindowViewModel.RefreshTexts()`, which passes it on to the panels and their rows. Keep the inputs (a key, a match, a job), not only the finished string.
+- Format with `Loc.Culture`, never `CultureInfo.CurrentCulture`: the thread culture flows with async calls, so code resuming after an `await` would still format in the old language.
+- Adding a language: `Strings.<code>.resx`, a flag rendered by `tools/render-flags.py` into `Assets/Flags`, the code in `SatelliteResourceLanguages` (PenShelf.App.csproj) and one entry in `Loc.Languages`.
 
 ## Conventions
 

@@ -30,11 +30,12 @@ public sealed class UiSession : IAsyncDisposable
         Loc.ApplyCulture(["--lang", language]);
         _root = Path.Combine(AppContext.BaseDirectory, "ui-tmp", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
+        Paths = new AppPaths(Path.Combine(_root, "appdata"));
 
         Catalog = new TestCatalog();
         Server = new FakeServer(Catalog);
         Host = AppHost.Create(
-            new AppHostOptions(Server, new AppPaths(Path.Combine(_root, "appdata")), Drives,
+            new AppHostOptions(Server, Paths, Drives,
                 new Uri(TestCatalog.Url), PenPollInterval: TimeSpan.FromHours(1))
             {
                 UrlLauncher = Launcher,
@@ -45,6 +46,8 @@ public sealed class UiSession : IAsyncDisposable
     }
 
     public TestCatalog Catalog { get; }
+    /// <summary>The app's data folder of this session (catalog cache, backups, settings).</summary>
+    public AppPaths Paths { get; }
     public FakeServer Server { get; }
     public FakeDriveProvider Drives { get; } = new();
     public RecordingUrlLauncher Launcher { get; } = new();
@@ -86,8 +89,12 @@ public sealed class UiSession : IAsyncDisposable
     public IEnumerable<T> Visible<T>() where T : Visual =>
         Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible);
 
-    public TextBox SearchBox => Single<CatalogPanel>().GetVisualDescendants().OfType<TextBox>().First();
-    public TextBox PenSearchBox => Single<PenPanel>().GetVisualDescendants().OfType<TextBox>().First();
+    public TextBox SearchBox => SearchBoxIn(Single<CatalogPanel>());
+    public TextBox PenSearchBox => SearchBoxIn(Single<PenPanel>());
+
+    // A ComboBox template has a TextBox of its own (for editable combos); the search box is the other one.
+    private static TextBox SearchBoxIn(Visual panel) =>
+        panel.GetVisualDescendants().OfType<TextBox>().First(t => t.FindAncestorOfType<ComboBox>() is null);
 
     /// <summary>Visible filter labels of a panel (CatalogPanel or PenPanel), by their text.</summary>
     public IReadOnlyList<string> Chips<TPanel>() where TPanel : Visual =>
@@ -122,6 +129,19 @@ public sealed class UiSession : IAsyncDisposable
         await WaitUntil(() => picker.IsDropDownOpen, "pen picker open");
         Click(Visible<ComboBoxItem>().Single(i => i.DataContext is Core.Pen.PenDrive d && d.Root == pen.Root));
     }
+
+    /// <summary>Picks a UI language in the catalog header, like a user with the mouse.</summary>
+    public async Task SelectLanguageAsync(string cultureName)
+    {
+        var picker = LanguagePicker;
+        Click(picker);
+        await WaitUntil(() => picker.IsDropDownOpen, "language picker open");
+        Click(Visible<ComboBoxItem>().Single(i => i.DataContext is UiLanguage l && l.CultureName == cultureName));
+        await WaitUntil(() => Loc.Current.CultureName == cultureName, $"language {cultureName}");
+    }
+
+    public ComboBox LanguagePicker =>
+        Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "LanguagePicker");
 
     public IReadOnlyList<string> CatalogTitles() =>
         CatalogRows().Select(r => ((BookItemViewModel)r.DataContext!).Title).ToList();

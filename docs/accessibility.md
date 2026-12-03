@@ -23,6 +23,7 @@ Every action works without a mouse. Tab moves between the parts of the window, t
 | Backups | Delete | Delete the selected backup |
 | | Ctrl+R | Restore the selected backup to the pen |
 | Panel splitter | Left, Right | Change the width of the panels |
+| Language picker | Alt+Down, then Up, Down, Enter | Choose the UI language; the window switches at once and keeps it after a restart |
 
 Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, and the safe button (Cancel) has the focus, so a stray Enter never deletes anything.
 
@@ -31,7 +32,8 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - Every control has a name, and list rows are read as one sentence: title, details and state (for example "Doprava, č. 1001 · 5 kB, V tužce").
 - Filter chips are toggle buttons: the reader announces whether a filter is on, without reading the check mark.
 - Status lines (what the list shows, the result of a transfer) are live regions. A new status is read when the reader is free; an error interrupts it. The progress percentage is not announced.
-- Covers are decorative and hidden from the reader.
+- Covers are decorative and hidden from the reader. So are the flags in the language picker: each language is read by its own name ("Čeština", "English").
+- Switching the language rereads nothing from the pen and keeps the search, the selection and the transfer result; the status lines are announced again in the new language.
 
 ## Visual
 
@@ -39,6 +41,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 - The app follows the Windows high contrast setting while it runs.
 - The window zooms from 100 % to 200 %. It starts at the Windows text size (Settings › Accessibility › Text size). Headings wrap; a long title is shortened with "…" and its full text is in the row name and in a tooltip, which also opens when the row gets the keyboard focus.
 - Buttons and filter chips are at least 24×24 px.
+- A panel header that does not fit on one line (narrow window, large zoom, a language with long texts) moves its buttons below the heading instead of cutting them off (`HeaderPanel`).
 
 ### Known limitations
 
@@ -48,7 +51,7 @@ Dialogs behave as modal: opening one moves the focus inside, Tab stays inside, a
 
 ## Rules for contributors
 
-- **Names.** Every new control gets `AutomationProperties.Name` from the resx files (`{loc:Tr ...}`), in both languages. A list row binds its name to an `AccessibleName` property of its view model. `AccessibilityTests` fails for a control without a name.
+- **Names.** Every new control gets `AutomationProperties.Name` from the resx files (`{loc:Tr ...}`), in every UI language. A list row binds its name to an `AccessibleName` property of its view model. `AccessibilityTests` fails for a control without a name.
 - **Colors.** Only from `Styles/Palette.axaml`, never hard-coded and never `Opacity` for meaning. Add a new color to all four theme variants; `ContrastTests` checks the pairs.
 - **Text.** Use the `h1`, `h2`, `caption` and `secondary` classes instead of font sizes. Text that must not be cut silently either wraps or has `TextTrimming` with the full text in a tooltip.
 - **Status.** A text that reports the result of something gets the `live` class (`error` for failures).
@@ -63,5 +66,5 @@ Automated tests cover names, contrast, sizes and keyboard paths. A person still 
 1. **Narrator** (Win+Ctrl+Enter): walk catalog › upload › pen › delete › backups › restore. Each row, button and dialog must be read with a sensible name, and the result of the delete must be read even while the focus stays in the list.
 2. **Accessibility Insights for Windows**: FastPass on the main window, the backups and a confirmation; no errors.
 3. **High contrast** (Win+Left Alt+Print Screen): switch it on and off while the app runs; everything stays readable.
-4. **Text size 200 %** in Windows settings, restart the app: nothing is cut off and every action is reachable.
+4. **Text size 200 %** in Windows settings, restart the app: nothing is cut off and every action is reachable, in every UI language.
 5. **Keyboard alone**: the same walk as in point 1, without touching the mouse.

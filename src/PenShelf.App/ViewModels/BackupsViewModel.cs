@@ -64,6 +64,14 @@ public sealed partial class BackupsViewModel : ObservableObject
             _store.Delete(item.Entry.Id);
     }
 
+    /// <summary>Rebuilds the texts after a language change.</summary>
+    public void RefreshTexts()
+    {
+        OnPropertyChanged(nameof(RestoreHint));
+        OnPropertyChanged(nameof(HasRestoreHint));
+        foreach (var item in Items) item.RefreshTexts();
+    }
+
     private void Reload() => Items = _store.List().Select(e => new BackupItemViewModel(e, this)).ToList();
 
     private void RefreshRestore()
@@ -90,7 +98,7 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
     {
         get
         {
-            var culture = CultureInfo.CurrentCulture;
+            var culture = Loc.Culture;
             var parts = new List<string>
             {
                 Loc.Get(Entry.Reason == BackupReason.Replaced ? "BackupReasonReplaced" : "BackupReasonDeleted"),
@@ -101,6 +109,14 @@ public sealed partial class BackupItemViewModel(BackupEntry entry, BackupsViewMo
             parts.Add(SizeFormat.Rounded(Entry.Size, culture));
             return string.Join(" · ", parts);
         }
+    }
+
+    internal void RefreshTexts()
+    {
+        OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(AccessibleName));
+        OnPropertyChanged(nameof(RestoreName));
+        OnPropertyChanged(nameof(DeleteName));
     }
 
     [RelayCommand(CanExecute = nameof(CanRestore))]

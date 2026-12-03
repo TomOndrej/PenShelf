@@ -6,7 +6,7 @@
              xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.PenPanel"
              x:DataType="vm:PenViewModel">
-  <DockPanel Margin="10,16,16,8">
+  <DockPanel Margin="10,8,16,8">
     <!-- Header: title, selected pen, pen picker (only with several pens), refresh -->
     <!-- The picker shares the flexible column with the pen name, so long names never push the buttons out. -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
