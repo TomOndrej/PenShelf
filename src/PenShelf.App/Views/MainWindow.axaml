@@ -40,19 +40,47 @@
       <views:TransferBar DockPanel.Dock="Bottom" DataContext="{Binding Transfers}" />
 
       <Panel>
-        <Grid ColumnDefinitions="2*,Auto,3*">
-          <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
+        <DockPanel>
+          <!-- Language picker in its own row above both panels, at the right edge; dialogs cover it like the panels.
+               Switches the UI at once and is remembered. Each language shows its flag and its own name;
+               the flag is decorative, the name is what the narrator reads. -->
+          <ComboBox Name="LanguagePicker" DockPanel.Dock="Top" HorizontalAlignment="Right" Margin="16,8,16,0"
+                    ItemsSource="{Binding Language.Languages}" SelectedItem="{Binding Language.Selected}"
+                    ToolTip.Tip="{loc:Tr A11yLanguage}" AutomationProperties.Name="{loc:Tr A11yLanguage}">
+            <ComboBox.ItemContainerTheme>
+              <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}"
+                            x:DataType="loc:UiLanguage">
+                <Setter Property="AutomationProperties.Name" Value="{Binding NativeName}" />
+              </ControlTheme>
+            </ComboBox.ItemContainerTheme>
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="loc:UiLanguage">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border BorderBrush="{DynamicResource PenShelf.DialogBorder}" BorderThickness="1"
+                          VerticalAlignment="Center">
+                    <Image Width="24" Height="16" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           Source="{Binding Converter={x:Static loc:FlagImageConverter.Instance}}"
+                           AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                  <TextBlock Text="{Binding NativeName}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Grid ColumnDefinitions="2*,Auto,3*">
+            <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
 
-          <!-- Draggable with the mouse; with the focus, the arrow keys change the width (keyboard alternative).
-               24px wide to grab (WCAG 2.5.8) but only 4px of layout: it spreads into the panels' 10px margins. -->
-          <GridSplitter Grid.Column="1" Width="24" Margin="-10,0" ZIndex="1" Background="Transparent"
-                        ResizeDirection="Columns" Cursor="SizeWestEast"
-                        AutomationProperties.Name="{loc:Tr A11yPanelSplitter}"
-                        AutomationProperties.HelpText="{loc:Tr PanelSplitterHelp}"
-                        ToolTip.Tip="{loc:Tr PanelSplitterHelp}" />
+            <!-- Draggable with the mouse; with the focus, the arrow keys change the width (keyboard alternative).
+                 24px wide to grab (WCAG 2.5.8) but only 4px of layout: it spreads into the panels' 10px margins. -->
+            <GridSplitter Grid.Column="1" Width="24" Margin="-10,0" ZIndex="1" Background="Transparent"
+                          ResizeDirection="Columns" Cursor="SizeWestEast"
+                          AutomationProperties.Name="{loc:Tr A11yPanelSplitter}"
+                          AutomationProperties.HelpText="{loc:Tr PanelSplitterHelp}"
+                          ToolTip.Tip="{loc:Tr PanelSplitterHelp}" />
 
-          <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
-        </Grid>
+            <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
+          </Grid>
+        </DockPanel>
 
         <!-- Dialogs over the panels; the transfer bar below stays usable (progress, Undo) with the mouse.
              Tab cycles inside the top layer; MainWindow.axaml.cs moves the focus in and back out. -->

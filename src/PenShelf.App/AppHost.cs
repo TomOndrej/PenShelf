@@ -86,7 +86,6 @@ public sealed class AppHost : IAsyncDisposable
         MainViewModel = new MainWindowViewModel(Catalog, Pen, new TransferBarViewModel(_transfers), overlay,
             language, () => ShowProblemReport(ProblemReportKind.UserReport));
         Catalog.ReportProblemCommand = MainViewModel.ReportProblemCommand;
-        Catalog.Language = language;
 
         // The event is process-wide; the handler is removed on dispose so a closed host is not kept alive.
         _languageChanged = (_, _) => MainViewModel.RefreshTexts();

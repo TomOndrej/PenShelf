@@ -141,7 +141,7 @@ public sealed class UiSession : IAsyncDisposable
     }
 
     public ComboBox LanguagePicker =>
-        Single<CatalogPanel>().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "LanguagePicker");
+        Window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "LanguagePicker");
 
     public IReadOnlyList<string> CatalogTitles() =>
         CatalogRows().Select(r => ((BookItemViewModel)r.DataContext!).Title).ToList();

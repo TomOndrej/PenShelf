@@ -43,9 +43,6 @@ public sealed partial class CatalogViewModel : ObservableObject
     /// <summary>The "?" button in the panel header; the main window owns the report and sets it once.</summary>
     public ICommand? ReportProblemCommand { get; set; }
 
-    /// <summary>The language picker in the panel header; the main window owns it and sets it once.</summary>
-    public LanguageViewModel? Language { get; set; }
-
     [ObservableProperty]
     public partial bool HasChips { get; private set; }
 
