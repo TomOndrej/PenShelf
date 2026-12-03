@@ -36,6 +36,30 @@ public sealed class MatchingTests : IDisposable
     [InlineData("Doprava.bnl", null)]
     public void Number(string fileName, string? expected) => Assert.Equal(expected, FileNameKey.Number(fileName));
 
+    [Theory]
+    [InlineData("Ka_párkova hudebka_3283.bnl", "Kašpárkova hudebka")]
+    [InlineData("Starověké _ecko_3085.bnl", "Starověké Řecko")]
+    [InlineData("Zví_átka Samolepková kní_ka_3082.bnl", "Zvířátka samolepková knížka")]
+    [InlineData("Dinousari_ Samolepkova_knizka_3035.bnl", "Dinousaři - samolepková knížka")]
+    [InlineData("Atlas_sveta.bnl", "Atlas světa")]
+    [InlineData("Hra _ do auta.bnl", "Hra do auta")]
+    public void LostLetterPattern_MatchesTitle(string fileName, string title) =>
+        Assert.Matches(FileNameKey.LostLetterPattern(fileName)!, FileNameKey.Key(title));
+
+    [Theory]
+    [InlineData("Hra_do_auta.bnl", "Hra do autobusu")]
+    [InlineData("Ka_párkova hudebka.bnl", "Kašpárkova hudebka 2")]
+    [InlineData("Kni_ha_ha.bnl", "Kniha")]
+    public void LostLetterPattern_DoesNotMatchOtherTitles(string fileName, string title) =>
+        Assert.DoesNotMatch(FileNameKey.LostLetterPattern(fileName)!, FileNameKey.Key(title));
+
+    [Fact]
+    public void LostLetterPattern_NullWithoutUnderscore()
+    {
+        Assert.Null(FileNameKey.LostLetterPattern("Doprava.bnl"));
+        Assert.Null(FileNameKey.LostLetterPattern("velka-kniha-her_3810.bnl"));
+    }
+
     // --- matcher -----------------------------------------------------------------------------
 
     /// <summary>Fake pen: file name -> content; the reader hashes the requested prefix and counts reads.</summary>
@@ -158,6 +182,32 @@ public sealed class MatchingTests : IDisposable
         Assert.Equal(2, byName["Pohadkove uceni.bnl"].Books.Count);
         Assert.Equal(MatchKind.Unknown, byName["Kdyz_roboti_brebenti_dvojstrana_1.bnl"].Kind);
         Assert.Empty(reader.Reads); // no size matches a catalog file, so nothing is read from the pen
+    }
+
+    [Fact]
+    public async Task NumberFromCatalogFileName_AndLostLetters_PointToBook()
+    {
+        var catalog = Catalog();
+        catalog = catalog with
+        {
+            Books =
+            [
+                .. catalog.Books,
+                CatalogBook("kasparkova-hudebka", "Kašpárkova hudebka", null,
+                    CatalogFile("kasparkova-hudebka_3283-20220628-121215.bnl", Data(7, 60_000))),
+            ],
+        };
+        var (m, _) = await Run(new()
+        {
+            ["Hudebka_3283.bnl"] = Data(14, 22_222),
+            ["Ka_párkova hudebka.bnl"] = Data(15, 11_111),
+        }, catalog);
+
+        Assert.All(m, x =>
+        {
+            Assert.Equal(MatchKind.Older, x.Kind);
+            Assert.Equal("kasparkova-hudebka", Assert.Single(x.Books).Id);
+        });
     }
 
     [Fact]

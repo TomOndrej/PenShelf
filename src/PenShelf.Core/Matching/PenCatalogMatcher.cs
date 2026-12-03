@@ -128,6 +128,12 @@ public static class PenCatalogMatcher
             return new PenFileMatch(file, MatchKind.Older, byNumber);
         if (index.ByKey.TryGetValue(FileNameKey.Key(file.Name), out var byKey))
             return new PenFileMatch(file, MatchKind.Older, byKey);
+        if (FileNameKey.LostLetterPattern(file.Name) is { } pattern)
+        {
+            var books = index.ByKey.Where(kv => pattern.IsMatch(kv.Key))
+                .SelectMany(kv => kv.Value).DistinctBy(b => b.Id).ToList();
+            if (books.Count > 0) return new PenFileMatch(file, MatchKind.Older, books);
+        }
         return new PenFileMatch(file, MatchKind.Unknown, []);
     }
 
@@ -149,6 +155,8 @@ public static class PenCatalogMatcher
                     if (file.Size is { } size) Add(BySize, size, (file, book));
                     AddBook(BooksByContent, ContentId(file), book);
                     AddBook(ByKey, FileNameKey.Key(file.FileName), book);
+                    // Some books have no number in the catalog, only in their file names.
+                    if (FileNameKey.Number(file.FileName) is { } fileNumber) AddBook(ByNumber, fileNumber, book);
                 }
                 AddBook(ByKey, FileNameKey.Key(book.Title), book);
                 if (book.Number is { } n) AddBook(ByNumber, n, book);
