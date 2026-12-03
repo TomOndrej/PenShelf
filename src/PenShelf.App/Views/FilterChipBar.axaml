@@ -7,7 +7,7 @@
   <!-- Clickable state labels with counts; several can be selected, none selected shows everything. -->
   <DockPanel>
     <!-- Says what the colored labels are for, before anyone tries clicking them. -->
-    <TextBlock DockPanel.Dock="Left" Text="{loc:Tr FilterLabel}" Classes="secondary" FontSize="12"
+    <TextBlock DockPanel.Dock="Left" Text="{loc:Tr FilterLabel}" Classes="secondary caption"
                VerticalAlignment="Top" Margin="0,3,8,0" />
     <ItemsControl ItemsSource="{Binding Items}">
       <ItemsControl.ItemsPanel>

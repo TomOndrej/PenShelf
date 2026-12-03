@@ -6,14 +6,14 @@
              xmlns:views="using:PenShelf.App.Views"
              x:Class="PenShelf.App.Views.PenPanel"
              x:DataType="vm:PenViewModel">
-  <DockPanel Margin="8,16,16,8">
+  <DockPanel Margin="10,16,16,8">
     <!-- Header: title, selected pen, pen picker (only with several pens), refresh -->
     <!-- The picker shares the flexible column with the pen name, so long names never push the buttons out. -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
-      <TextBlock Text="{loc:Tr PenPanelTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+      <TextBlock Text="{loc:Tr PenPanelTitle}" Classes="h1" VerticalAlignment="Center"
                  AutomationProperties.HeadingLevel="1" />
       <TextBlock Grid.Column="1" Text="{Binding PenTitle}" Classes="secondary" Margin="12,0,0,0"
-                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PenTitle}"
                  IsVisible="{Binding !HasMultiplePens}" />
       <ComboBox Grid.Column="1" Margin="12,0,8,0" MinWidth="160" HorizontalAlignment="Stretch"
                 ItemsSource="{Binding Pens}" SelectedItem="{Binding SelectedPen}"
@@ -42,7 +42,7 @@
       <ProgressBar Value="{Binding UsedPercent}" Minimum="0" Maximum="100" Height="6"
                    AutomationProperties.Name="{loc:Tr A11yPenCapacity}"
                    AutomationProperties.HelpText="{Binding CapacityText}" />
-      <TextBlock Text="{Binding CapacityText}" Classes="secondary" FontSize="12" />
+      <TextBlock Text="{Binding CapacityText}" Classes="secondary caption" />
     </StackPanel>
 
     <!-- Search and label filter of the pen content -->
@@ -58,7 +58,8 @@
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,8,0,0">
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="60" Margin="0,0,8,0"
                    AutomationProperties.Name="{loc:Tr A11yPenLoading}" />
-      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="secondary" TextTrimming="CharacterEllipsis" />
+      <!-- Announced by the narrator when it changes (WCAG 4.1.3). -->
+      <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="secondary live" TextTrimming="CharacterEllipsis" />
     </Grid>
 
     <Panel>
@@ -94,15 +95,16 @@
               </Border>
               <!-- Full title and details on hover; the row texts get trimmed in a narrow window. -->
               <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center"
-                          Background="Transparent" ToolTip.ShowDelay="600">
+                          Background="Transparent" ToolTip.ShowDelay="600"
+                          ToolTip.Placement="BottomEdgeAlignedLeft">
                 <ToolTip.Tip>
                   <StackPanel MaxWidth="420" Spacing="2">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Details}" Classes="secondary" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Details}" Classes="secondary caption" TextWrapping="Wrap" />
                   </StackPanel>
                 </ToolTip.Tip>
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Details}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Details}" Classes="secondary caption" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <Border Grid.Column="2" Classes="badge"
                       Classes.current="{Binding IsCurrent}" Classes.older="{Binding IsOlder}"
@@ -118,7 +120,7 @@
                  HorizontalAlignment="Center" VerticalAlignment="Center" Classes="secondary" />
 
       <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}"
-                 TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" Classes="secondary"
+                 TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360" Classes="secondary live"
                  HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Panel>
   </DockPanel>

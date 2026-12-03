@@ -1,0 +1,228 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using PenShelf.App.ViewModels;
+using PenShelf.App.Views;
+using static PenShelf.App.UiTests.Fakes.TestCatalog;
+using static PenShelf.App.UiTests.MainWindowTests;
+
+namespace PenShelf.App.UiTests;
+
+/// <summary>
+/// Status messages for the narrator (WCAG 4.1.3), zoom up to 200 % (1.4.4), full titles for keyboard users
+/// (1.4.13) and target sizes (2.5.8).
+/// </summary>
+public sealed class StatusAndScaleTests
+{
+    // ---- status messages ----
+
+    [AvaloniaFact]
+    public async Task StatusLines_AreLiveRegions_AndTellTheNarratorWhenTheyChange()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(StatusLines_AreLiveRegions_AndTellTheNarratorWhenTheyChange));
+        var status = StatusLine<CatalogPanel>(ui);
+        var peer = ControlAutomationPeer.CreatePeerForElement(status);
+        Assert.Equal(AutomationLiveSetting.Polite, peer.GetLiveSetting());
+        Assert.Equal(AutomationLiveSetting.Polite, ControlAutomationPeer.CreatePeerForElement(StatusLine<PenPanel>(ui))
+            .GetLiveSetting());
+
+        // Windows raises the live region event when the name of a live element changes.
+        var names = RecordNameChanges(peer);
+        ui.ReplaceText(ui.SearchBox, "doprava");
+        await ui.WaitUntil(() => ui.CatalogRows().Count == 1, "search applied");
+        Assert.Contains(names, n => n.Contains("1", StringComparison.Ordinal));
+    }
+
+    [AvaloniaFact]
+    public async Task TransferResult_IsAnnouncedPolitely_AndErrorsAtOnce()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(TransferResult_IsAnnouncedPolitely_AndErrorsAtOnce));
+        var pen = FirstPen(ui);
+        await ui.ConnectAsync(pen);
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        var message = TransferMessage(ui);
+        var peer = ControlAutomationPeer.CreatePeerForElement(message);
+        var names = RecordNameChanges(peer);
+
+        // Success: deleting a file.
+        var file = (PenFileViewModel)ui.PenRow("neznama.bnl").DataContext!;
+        file.DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasMessage, "result shown");
+        Assert.False(ui.Host.MainViewModel.Transfers.IsError);
+        Assert.Equal(AutomationLiveSetting.Polite, peer.GetLiveSetting());
+        Assert.Contains(ui.Host.MainViewModel.Transfers.Message, names);
+
+        // Failure: the pen disappears under the upload.
+        Directory.Delete(pen.Root, recursive: true);
+        ((BookItemViewModel)ui.CatalogRow(VelkaKnihaHer).DataContext!).UploadCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.IsError, "error shown");
+        Assert.Equal(AutomationLiveSetting.Assertive, peer.GetLiveSetting());
+        Assert.Contains(ui.Host.MainViewModel.Transfers.Message, names);
+    }
+
+    // ---- zoom ----
+
+    [AvaloniaFact]
+    public async Task CtrlPlusAndMinus_ZoomTheWindow_Between100And200Percent()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(CtrlPlusAndMinus_ZoomTheWindow_Between100And200Percent));
+        var vm = ui.Host.MainViewModel;
+        ui.Click(ui.SearchBox);
+
+        ui.PressKey(Key.Add, PhysicalKey.NumPadAdd, RawInputModifiers.Control);
+        Assert.Equal(1.1, vm.Zoom);
+        Assert.Equal(1.1, Scale(ui));
+
+        for (var i = 0; i < 10; i++) ui.PressKey(Key.OemPlus, PhysicalKey.Equal, RawInputModifiers.Control);
+        Assert.Equal(2.0, vm.Zoom);
+
+        ui.PressKey(Key.Subtract, PhysicalKey.NumPadSubtract, RawInputModifiers.Control);
+        Assert.Equal(1.75, vm.Zoom);
+
+        ui.PressKey(Key.D0, PhysicalKey.Digit0, RawInputModifiers.Control);
+        Assert.Equal(1.0, vm.Zoom);
+        Assert.Equal(1.0, Scale(ui));
+
+        // Ctrl + wheel over a list zooms instead of scrolling it.
+        var point = ui.CatalogRows()[0].TranslatePoint(new Point(5, 5), ui.Window)!.Value;
+        ui.Window.MouseWheel(point, new Vector(0, 1), RawInputModifiers.Control);
+        Assert.Equal(1.1, vm.Zoom);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public async Task AtLargeZoom_EveryButtonStaysInsideTheWindow(double zoom)
+    {
+        await using var ui = await UiSession.StartAsync(nameof(AtLargeZoom_EveryButtonStaysInsideTheWindow) + "-" + zoom);
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        ui.Host.MainViewModel.Zoom = zoom;
+        ui.Screenshot("zoom");
+
+        var window = new Rect(ui.Window.ClientSize);
+        var outside = Interactive(ui.Window)
+            .Where(c => c is not ListBoxItem)
+            .Where(c => c.TransformToVisual(ui.Window) is { } m && !window.Contains(new Rect(c.Bounds.Size).TransformToAABB(m)))
+            .Select(Describe).ToList();
+        Assert.Empty(outside);
+
+        // Text without an ellipsis must not be cut off silently (trimmed text has the full version in a tooltip
+        // and in the row name).
+        var clipped = ui.Window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible && t.TemplatedParent is null && t.TextTrimming == TextTrimming.None
+                        && !string.IsNullOrEmpty(t.Text) && t.TextLayout.WidthIncludingTrailingWhitespace > t.Bounds.Width + 1)
+            .Select(t => $"'{t.Text}' {t.TextLayout.WidthIncludingTrailingWhitespace:0} > {t.Bounds.Width:0}").ToList();
+        Assert.Empty(clipped);
+    }
+
+    // ---- full titles ----
+
+    [AvaloniaFact]
+    public async Task KeyboardFocusOnATrimmedRow_ShowsTheFullTitle_UntilEscOrLeaving()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(KeyboardFocusOnATrimmedRow_ShowsTheFullTitle_UntilEscOrLeaving));
+        var atlas = ui.CatalogRow(Atlas);
+        var tipOwner = atlas.GetVisualDescendants().OfType<Control>().First(c => ToolTip.GetTip(c) is not null
+            && c is not Border);
+
+        ui.FocusRow(atlas);
+        Assert.True(ToolTip.GetIsOpen(tipOwner), "full title shown for the trimmed row");
+        ui.Screenshot("tip");
+
+        ui.PressKey(Key.Escape, PhysicalKey.Escape);
+        Assert.False(ToolTip.GetIsOpen(tipOwner));
+        Assert.Same(atlas, ui.Focused);
+
+        // A short title fits, so its row shows nothing extra.
+        var doprava = ui.CatalogRow(Doprava);
+        ui.FocusRow(doprava);
+        Assert.DoesNotContain(doprava.GetVisualDescendants().OfType<Control>(), ToolTip.GetIsOpen);
+
+        ui.FocusRow(atlas);
+        Assert.True(ToolTip.GetIsOpen(tipOwner));
+        ui.FocusRow(doprava);
+        Assert.False(ToolTip.GetIsOpen(tipOwner), "leaving the row hides it");
+    }
+
+    // ---- target size ----
+
+    [AvaloniaFact]
+    public async Task EveryControl_IsAtLeast24PixelsSquare()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(EveryControl_IsAtLeast24PixelsSquare));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        var small = new List<string>();
+        Collect(small, ui, "main window");
+
+        var file = (PenFileViewModel)ui.PenRow("neznama.bnl").DataContext!;
+        file.DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
+        Collect(small, ui, "confirmation");
+        ui.ConfirmDialog(confirm: true);
+        await ui.WaitUntil(() => ui.Host.MainViewModel.Transfers.HasMessage, "result shown");
+        Collect(small, ui, "transfer result");
+
+        ui.Host.MainViewModel.Pen.ShowBackupsCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Window.GetVisualDescendants().OfType<BackupsView>().Any(v => v.IsEffectivelyVisible),
+            "backups shown");
+        Collect(small, ui, "backups");
+
+        Assert.Empty(small);
+    }
+
+    private static void Collect(List<string> small, UiSession ui, string where)
+    {
+        Dispatcher();
+        small.AddRange(Interactive(ui.Window)
+            .Where(c => c is not ListBoxItem && (c.Bounds.Width < 24 || c.Bounds.Height < 24))
+            .Select(c => $"{where}: {Describe(c)}"));
+    }
+
+    // ---- helpers ----
+
+    private static void Dispatcher() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+    private static IEnumerable<Control> Interactive(Window window) =>
+        window.GetVisualDescendants().OfType<Control>()
+            .Where(c => c.IsEffectivelyVisible && c.TemplatedParent is null
+                        && c is Button or ToggleButton or ComboBox or TextBox or GridSplitter or ListBoxItem);
+
+    private static string Describe(Control c) =>
+        $"{c.GetType().Name} '{AutomationProperties.GetName(c)}' {c.Bounds.Width:0}x{c.Bounds.Height:0}";
+
+    private static double Scale(UiSession ui) =>
+        ((ScaleTransform)ui.Window.FindControl<LayoutTransformControl>("ZoomHost")!.LayoutTransform!).ScaleX;
+
+    private static TextBlock StatusLine<TPanel>(UiSession ui) where TPanel : Visual =>
+        ui.Single<TPanel>().GetVisualDescendants().OfType<TextBlock>()
+            .Single(t => AutomationProperties.GetLiveSetting(t) == AutomationLiveSetting.Polite
+                         && t.Classes.Contains("secondary") && t.TextTrimming != TextTrimming.None);
+
+    // Logical tree: the bar is hidden (not templated yet) until there is something to show.
+    private static TextBlock TransferMessage(UiSession ui) =>
+        ui.Single<TransferBar>().GetLogicalDescendants().OfType<TextBlock>()
+            .Single(t => AutomationProperties.GetLiveSetting(t) != AutomationLiveSetting.Off);
+
+    private static List<string> RecordNameChanges(AutomationPeer peer)
+    {
+        var names = new List<string>();
+        peer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == AutomationElementIdentifiers.NameProperty && e.NewValue is string name) names.Add(name);
+        };
+        return names;
+    }
+}

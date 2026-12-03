@@ -13,6 +13,13 @@
     <KeyBinding Gesture="Escape" Command="{Binding Overlay.CloseTopCommand}" />
     <KeyBinding Gesture="F5" Command="{Binding RefreshAllCommand}" />
     <KeyBinding Gesture="Ctrl+B" Command="{Binding Pen.ShowBackupsCommand}" />
+    <!-- Zoom (WCAG 1.4.4); also Ctrl + mouse wheel, see MainWindow.axaml.cs. -->
+    <KeyBinding Gesture="Ctrl+Add" Command="{Binding ZoomInCommand}" />
+    <KeyBinding Gesture="Ctrl+OemPlus" Command="{Binding ZoomInCommand}" />
+    <KeyBinding Gesture="Ctrl+Subtract" Command="{Binding ZoomOutCommand}" />
+    <KeyBinding Gesture="Ctrl+OemMinus" Command="{Binding ZoomOutCommand}" />
+    <KeyBinding Gesture="Ctrl+D0" Command="{Binding ZoomResetCommand}" />
+    <KeyBinding Gesture="Ctrl+NumPad0" Command="{Binding ZoomResetCommand}" />
   </Window.KeyBindings>
   <Window.Styles>
     <Style Selector="Border.dialog">
@@ -27,41 +34,46 @@
       <Setter Property="BoxShadow" Value="0 8 32 0 #40000000" />
     </Style>
   </Window.Styles>
-  <DockPanel>
-    <views:TransferBar DockPanel.Dock="Bottom" DataContext="{Binding Transfers}" />
+  <!-- Scales everything inside the window, dialogs included; MainWindow.axaml.cs applies the Zoom. -->
+  <LayoutTransformControl Name="ZoomHost">
+    <DockPanel>
+      <views:TransferBar DockPanel.Dock="Bottom" DataContext="{Binding Transfers}" />
 
-    <Panel>
-      <Grid ColumnDefinitions="2*,Auto,3*">
-        <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
+      <Panel>
+        <Grid ColumnDefinitions="2*,Auto,3*">
+          <views:CatalogPanel Grid.Column="0" DataContext="{Binding Catalog}" />
 
-        <!-- Draggable with the mouse; with the focus, the arrow keys change the width (keyboard alternative). -->
-        <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Cursor="SizeWestEast"
-                      AutomationProperties.Name="{loc:Tr A11yPanelSplitter}"
-                      AutomationProperties.HelpText="{loc:Tr PanelSplitterHelp}"
-                      ToolTip.Tip="{loc:Tr PanelSplitterHelp}" />
+          <!-- Draggable with the mouse; with the focus, the arrow keys change the width (keyboard alternative).
+               24px wide to grab (WCAG 2.5.8) but only 4px of layout: it spreads into the panels' 10px margins. -->
+          <GridSplitter Grid.Column="1" Width="24" Margin="-10,0" ZIndex="1" Background="Transparent"
+                        ResizeDirection="Columns" Cursor="SizeWestEast"
+                        AutomationProperties.Name="{loc:Tr A11yPanelSplitter}"
+                        AutomationProperties.HelpText="{loc:Tr PanelSplitterHelp}"
+                        ToolTip.Tip="{loc:Tr PanelSplitterHelp}" />
 
-        <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
-      </Grid>
+          <views:PenPanel Grid.Column="2" DataContext="{Binding Pen}" />
+        </Grid>
 
-      <!-- Dialogs over the panels; the transfer bar below stays usable (progress, Undo) with the mouse.
-           Tab cycles inside the top layer; MainWindow.axaml.cs moves the focus in and back out. -->
-      <Panel Name="OverlayPanel" IsVisible="{Binding Overlay.IsOpen}" Background="#66000000">
-        <ContentControl Name="OverlayPanelLayer" Content="{Binding Overlay.Panel}" IsVisible="{Binding Overlay.HasPanel}"
-                        KeyboardNavigation.TabNavigation="Cycle">
-          <ContentControl.DataTemplates>
-            <DataTemplate DataType="vm:BackupsViewModel">
-              <views:BackupsView />
-            </DataTemplate>
-            <DataTemplate DataType="vm:ProblemReportViewModel">
-              <views:ProblemReportView />
-            </DataTemplate>
-          </ContentControl.DataTemplates>
-        </ContentControl>
-        <Panel Name="OverlayDialogLayer" Background="#33000000" IsVisible="{Binding Overlay.HasDialog}"
-               KeyboardNavigation.TabNavigation="Cycle">
-          <views:ConfirmDialog DataContext="{Binding Overlay.Dialog}" />
+        <!-- Dialogs over the panels; the transfer bar below stays usable (progress, Undo) with the mouse.
+             Tab cycles inside the top layer; MainWindow.axaml.cs moves the focus in and back out. -->
+        <Panel Name="OverlayPanel" IsVisible="{Binding Overlay.IsOpen}" Background="#66000000">
+          <ContentControl Name="OverlayPanelLayer" Content="{Binding Overlay.Panel}" IsVisible="{Binding Overlay.HasPanel}"
+                          KeyboardNavigation.TabNavigation="Cycle">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="vm:BackupsViewModel">
+                <views:BackupsView />
+              </DataTemplate>
+              <DataTemplate DataType="vm:ProblemReportViewModel">
+                <views:ProblemReportView />
+              </DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+          <Panel Name="OverlayDialogLayer" Background="#33000000" IsVisible="{Binding Overlay.HasDialog}"
+                 KeyboardNavigation.TabNavigation="Cycle">
+            <views:ConfirmDialog DataContext="{Binding Overlay.Dialog}" />
+          </Panel>
         </Panel>
       </Panel>
-    </Panel>
-  </DockPanel>
+    </DockPanel>
+  </LayoutTransformControl>
 </Window>

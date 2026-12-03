@@ -26,6 +26,7 @@ public partial class App : Application
         {
             CrashHandler.InstallUiHandler(desktop);
             var host = AppHost.Create(AppHostOptions.Production(), () => desktop.MainWindow);
+            host.MainViewModel.Zoom = MainWindowViewModel.SnapZoom(SystemTextScale.Read());
             var window = new MainWindow { DataContext = host.MainViewModel };
             desktop.MainWindow = window;
             desktop.Exit += (_, _) => host.DisposeAsync().AsTask().GetAwaiter().GetResult();

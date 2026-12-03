@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PenShelf.App.ViewModels;
@@ -11,17 +13,47 @@ namespace PenShelf.App.Views;
 public partial class MainWindow : Window
 {
     private OverlayHost? _overlay;
+    private MainWindowViewModel? _viewModel;
     private FocusTarget? _beforePanel;
     private FocusTarget? _beforeDialog;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        // Tunnel, so the lists' scroll viewers do not swallow Ctrl + wheel first.
+        AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
         if (_overlay is not null) _overlay.PropertyChanged -= OnOverlayChanged;
-        _overlay = (DataContext as MainWindowViewModel)?.Overlay;
+        if (_viewModel is not null) _viewModel.PropertyChanged -= OnViewModelChanged;
+        _viewModel = DataContext as MainWindowViewModel;
+        _overlay = _viewModel?.Overlay;
         if (_overlay is not null) _overlay.PropertyChanged += OnOverlayChanged;
+        if (_viewModel is not null) _viewModel.PropertyChanged += OnViewModelChanged;
+        ApplyZoom();
+    }
+
+    private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.Zoom)) ApplyZoom();
+    }
+
+    private void ApplyZoom()
+    {
+        var zoom = _viewModel?.Zoom ?? 1.0;
+        ZoomHost.LayoutTransform = new ScaleTransform(zoom, zoom);
+    }
+
+    /// <summary>Ctrl + mouse wheel zooms like Ctrl+plus and Ctrl+minus.</summary>
+    private void OnWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || _viewModel is not { } vm || e.Delta.Y == 0) return;
+        var command = e.Delta.Y > 0 ? vm.ZoomInCommand : vm.ZoomOutCommand;
+        if (command.CanExecute(null)) command.Execute(null);
+        e.Handled = true;
     }
 
     /// <summary>

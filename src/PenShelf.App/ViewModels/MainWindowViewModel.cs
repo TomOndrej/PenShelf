@@ -17,6 +17,31 @@ public sealed partial class MainWindowViewModel(
     [RelayCommand]
     private void ReportProblem() => reportProblem();
 
+    /// <summary>The zoom levels Ctrl+plus and Ctrl+minus step through, up to 200 % (WCAG 1.4.4 Resize Text).</summary>
+    public static IReadOnlyList<double> ZoomSteps { get; } = [1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+
+    /// <summary>Scale of the whole window content; 1 is 100 %.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ZoomInCommand), nameof(ZoomOutCommand))]
+    public partial double Zoom { get; set; } = 1.0;
+
+    /// <summary>The nearest zoom step at or below <paramref name="scale"/>, e.g. for the system text size.</summary>
+    public static double SnapZoom(double scale) =>
+        ZoomSteps.LastOrDefault(z => z <= scale + 0.001, ZoomSteps[0]);
+
+    [RelayCommand(CanExecute = nameof(CanZoomIn))]
+    private void ZoomIn() => Zoom = ZoomSteps.First(z => z > Zoom + 0.001);
+
+    private bool CanZoomIn() => Zoom < ZoomSteps[^1] - 0.001;
+
+    [RelayCommand(CanExecute = nameof(CanZoomOut))]
+    private void ZoomOut() => Zoom = ZoomSteps.Last(z => z < Zoom - 0.001);
+
+    private bool CanZoomOut() => Zoom > ZoomSteps[0] + 0.001;
+
+    [RelayCommand]
+    private void ZoomReset() => Zoom = 1.0;
+
     /// <summary>F5: reloads the catalog and the pen content, whichever can be reloaded right now.</summary>
     [RelayCommand]
     private void RefreshAll()

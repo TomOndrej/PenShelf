@@ -8,7 +8,7 @@
   <Border Classes="dialog" Width="640" MaxHeight="560" AutomationProperties.Name="{Binding Title}">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
-        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Text="{Binding Title}" Classes="h2" AutomationProperties.HeadingLevel="2" />
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
       </StackPanel>
 
