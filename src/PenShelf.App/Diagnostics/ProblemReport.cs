@@ -50,7 +50,7 @@ public static class ProblemReport
     public static string IssueUrl(Exception? error, string? userProfile = null, int maxLength = MaxIssueUrlLength,
         CultureInfo? culture = null)
     {
-        culture ??= CultureInfo.CurrentUICulture;
+        culture ??= Loc.Culture;
         var profile = userProfile ?? DefaultUserProfile();
         var title = error is null
             ? ""

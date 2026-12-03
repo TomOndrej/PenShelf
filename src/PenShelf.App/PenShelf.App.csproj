@@ -8,7 +8,7 @@
     <!-- Icon of PenShelf.exe; generated from Assets/penshelf.svg by tools/render-icon.py. -->
     <ApplicationIcon>Assets\penshelf.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <!-- Czech is the primary UI language; English lives in a satellite assembly. -->
+    <!-- Czech is the neutral UI language; every other language in Loc.Languages needs its code here. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>

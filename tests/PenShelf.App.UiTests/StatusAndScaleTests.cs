@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using PenShelf.App.Localization;
 using PenShelf.App.ViewModels;
 using PenShelf.App.Views;
 using static PenShelf.App.UiTests.Fakes.TestCatalog;
@@ -101,13 +102,15 @@ public sealed class StatusAndScaleTests
     }
 
     [AvaloniaTheory]
-    [InlineData(1.5)]
-    [InlineData(2.0)]
-    public async Task AtLargeZoom_EveryButtonStaysInsideTheWindow(double zoom)
+    [InlineData(1.5, "cs")]
+    [InlineData(2.0, "cs")]
+    [InlineData(2.0, "en")]
+    public async Task AtLargeZoom_EveryButtonStaysInsideTheWindow(double zoom, string language)
     {
-        await using var ui = await UiSession.StartAsync(nameof(AtLargeZoom_EveryButtonStaysInsideTheWindow) + "-" + zoom);
+        await using var ui = await UiSession.StartAsync(
+            $"{nameof(AtLargeZoom_EveryButtonStaysInsideTheWindow)}-{zoom}-{language}", language);
         await ui.ConnectAsync(FirstPen(ui));
-        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        await WaitForMatchedPen(ui, Doprava, Loc.Get("BadgeOnPen"));
         ui.Host.MainViewModel.Zoom = zoom;
         ui.Screenshot("zoom");
 
@@ -117,6 +120,21 @@ public sealed class StatusAndScaleTests
             .Where(c => c.TransformToVisual(ui.Window) is { } m && !window.Contains(new Rect(c.Bounds.Size).TransformToAABB(m)))
             .Select(Describe).ToList();
         Assert.True(outside.Count == 0, string.Join(Environment.NewLine, outside));
+
+        // Inside the window is not enough: a crowded panel header clips its last button at the panel edge
+        // and squeezes the heading to nothing.
+        foreach (var panel in new Control[] { ui.Single<CatalogPanel>(), ui.Single<PenPanel>() })
+        {
+            var area = new Rect(panel.Bounds.Size).Inflate(1);
+            var clippedByPanel = Interactive(panel)
+                .Where(c => c is not ListBoxItem)
+                .Where(c => c.TransformToVisual(panel) is { } m && !area.Contains(new Rect(c.Bounds.Size).TransformToAABB(m)))
+                .Select(Describe).ToList();
+            Assert.True(clippedByPanel.Count == 0, string.Join(Environment.NewLine, clippedByPanel));
+            var heading = panel.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("h1"));
+            Assert.False(heading.TextLayout.TextLines.Any(l => l.HasCollapsed),
+                $"Heading '{heading.Text}' is cut to {heading.Bounds.Width:0} px");
+        }
 
         // Text without an ellipsis must not be cut off silently (trimmed text has the full version in a tooltip
         // and in the row name).
@@ -195,8 +213,8 @@ public sealed class StatusAndScaleTests
 
     private static void Dispatcher() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-    private static IEnumerable<Control> Interactive(Window window) =>
-        window.GetVisualDescendants().OfType<Control>()
+    private static IEnumerable<Control> Interactive(Visual root) =>
+        root.GetVisualDescendants().OfType<Control>()
             .Where(c => c.IsEffectivelyVisible && c.TemplatedParent is null
                         && c is Button or ToggleButton or ComboBox or TextBox or GridSplitter or ListBoxItem);
 

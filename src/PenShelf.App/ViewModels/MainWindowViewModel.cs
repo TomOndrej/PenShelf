@@ -5,10 +5,11 @@ namespace PenShelf.App.ViewModels;
 
 public sealed partial class MainWindowViewModel(
     CatalogViewModel catalog, PenViewModel pen, TransferBarViewModel transfers, OverlayHost overlay,
-    Action reportProblem)
+    LanguageViewModel language, Action reportProblem)
     : ObservableObject
 {
     public CatalogViewModel Catalog { get; } = catalog;
+    public LanguageViewModel Language { get; } = language;
     public PenViewModel Pen { get; } = pen;
     public TransferBarViewModel Transfers { get; } = transfers;
     public OverlayHost Overlay { get; } = overlay;
@@ -41,6 +42,18 @@ public sealed partial class MainWindowViewModel(
 
     [RelayCommand]
     private void ZoomReset() => Zoom = 1.0;
+
+    /// <summary>
+    /// After a language change: the texts the view models compose (statuses, rows, labels). Texts bound with
+    /// {loc:Tr} update by themselves.
+    /// </summary>
+    public void RefreshTexts()
+    {
+        Catalog.RefreshTexts();
+        Pen.RefreshTexts();
+        Transfers.RefreshTexts();
+        if (Language.Selected != Localization.Loc.Current) Language.Selected = Localization.Loc.Current;
+    }
 
     /// <summary>F5: reloads the catalog and the pen content, whichever can be reloaded right now.</summary>
     [RelayCommand]

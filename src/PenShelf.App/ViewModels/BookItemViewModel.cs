@@ -26,15 +26,14 @@ public sealed partial class BookItemViewModel : ObservableObject
         _launcher = launcher;
         _uploadTarget = uploadTarget;
 
-        var size = SizeFormat.Rounded(book.TotalSize, CultureInfo.CurrentCulture);
-        Details = book.Number is null ? size : $"{Loc.Format("BookNumber", book.Number)} · {size}";
+        Details = FormatDetails(book);
         SearchKey = SearchText.Normalize(string.Join(' ',
             new[] { book.Title, book.Number }.Concat(book.Files.Select(f => f.FileName))));
     }
 
     public Book Book { get; }
     public string Title => Book.Title;
-    public string Details { get; }
+    public string Details { get; private set; }
     public string SearchKey { get; }
     public bool HasCover => Book.CoverUrl is not null;
 
@@ -135,6 +134,20 @@ public sealed partial class BookItemViewModel : ObservableObject
         OnPropertyChanged(nameof(IsOnPen));
         OnPropertyChanged(nameof(IsQueued));
         UploadCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Called by the catalog after a language change: the texts and the size format follow it.</summary>
+    public void RefreshTexts()
+    {
+        Details = FormatDetails(Book);
+        OnPropertyChanged(nameof(Details));
+        RefreshUploadState();
+    }
+
+    private static string FormatDetails(Book book)
+    {
+        var size = SizeFormat.Rounded(book.TotalSize, Loc.Culture);
+        return book.Number is null ? size : $"{Loc.Format("BookNumber", book.Number)} · {size}";
     }
 
     private async Task LoadCoverAsync(string url)

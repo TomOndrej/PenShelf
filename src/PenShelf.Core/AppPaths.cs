@@ -22,4 +22,6 @@ public sealed class AppPaths(string root)
     public string BackupsDirectory => Path.Combine(Root, "backups");
     /// <summary>Diagnostic logs and crash reports; they stay on this computer unless the user sends them.</summary>
     public string LogsDirectory => Path.Combine(Root, "logs");
+    /// <summary>User choices that survive a restart, such as the UI language (see <c>UserSettingsStore</c>).</summary>
+    public string SettingsFile => Path.Combine(Root, "settings.json");
 }

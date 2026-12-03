@@ -27,7 +27,8 @@ public sealed partial class PenFileViewModel : ObservableObject
 
     private readonly CoverCache _covers;
     private readonly IPenFileActions? _actions;
-    private readonly string _sizeAndDate;
+    private string _sizeAndDate;
+    private PenFileMatch? _match;
     private string? _coverUrl;
     private Bitmap? _cover;
     private bool _coverRequested;
@@ -38,8 +39,7 @@ public sealed partial class PenFileViewModel : ObservableObject
         File = file;
         _covers = covers;
         _actions = actions;
-        _sizeAndDate = string.Format(CultureInfo.CurrentCulture, "{0} · {1:d}",
-            SizeFormat.Rounded(file.Size, CultureInfo.CurrentCulture), file.LastWriteTime.LocalDateTime);
+        _sizeAndDate = FormatSizeAndDate(file);
         Title = file.Name;
         Details = _sizeAndDate;
         SearchKey = SearchText.Normalize(file.Name);
@@ -128,23 +128,33 @@ public sealed partial class PenFileViewModel : ObservableObject
         }
     }
 
+    /// <summary>Called by the pen panel after a language change: the texts and the size and date formats follow it.</summary>
+    public void RefreshTexts()
+    {
+        _sizeAndDate = FormatSizeAndDate(File);
+        if (_match is { } match)
+        {
+            ApplyTexts(match);
+        }
+        else
+        {
+            Details = _sizeAndDate;
+            StatusText = Loc.Get("MatchPending");
+        }
+    }
+
+    private static string FormatSizeAndDate(PenFile file) =>
+        string.Format(Loc.Culture, "{0} · {1:d}",
+            SizeFormat.Rounded(file.Size, Loc.Culture), file.LastWriteTime.LocalDateTime);
+
     public void Apply(PenFileMatch match)
     {
+        _match = match;
         Kind = match.Kind;
         var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
         OlderBook = match.Kind == MatchKind.Older && PenCatalogMatcher.IsSingleContent(books) ? books[0] : null;
         OnPropertyChanged(nameof(HasUpdate));
-
-        Title = match.Kind switch
-        {
-            MatchKind.Current when books.Count > 1 => Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
-            MatchKind.Older when books.Count > 1 && OlderBook is not null =>
-                Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
-            MatchKind.Current or MatchKind.Older when books.Count == 1 => books[0].Title,
-            MatchKind.Older => Loc.Format("MatchMaybe", string.Join(" / ", books.Select(b => b.Title))),
-            _ => File.Name,
-        };
-        Details = Title == File.Name ? _sizeAndDate : $"{File.Name} · {_sizeAndDate}";
+        ApplyTexts(match);
 
         SearchKey = SearchText.Normalize(string.Join(' ',
             new[] { File.Name }.Concat(books.SelectMany(b => new[] { b.Title, b.Number }))));
@@ -160,12 +170,6 @@ public sealed partial class PenFileViewModel : ObservableObject
         IsCurrent = !match.Duplicate && match.Kind == MatchKind.Current;
         IsOlder = !match.Duplicate && match.Kind == MatchKind.Older;
         IsUnknown = !match.Duplicate && match.Kind == MatchKind.Unknown;
-        StatusText = Loc.Get(match.Duplicate ? "MatchDuplicate" : match.Kind switch
-        {
-            MatchKind.Current => "MatchCurrent",
-            MatchKind.Older => "MatchOlder",
-            _ => "MatchUnknown",
-        });
 
         var coverUrl = books.Count > 0 ? books[0].CoverUrl : null;
         if (coverUrl != _coverUrl)
@@ -177,6 +181,28 @@ public sealed partial class PenFileViewModel : ObservableObject
             OnPropertyChanged(nameof(HasCover));
             OnPropertyChanged(nameof(LargeCover));
         }
+    }
+
+    /// <summary>The composed texts of a matched row; also rebuilt after a language change.</summary>
+    private void ApplyTexts(PenFileMatch match)
+    {
+        var books = match.Books.OrderBy(b => b.Title, CzechTitles).ToList();
+        Title = match.Kind switch
+        {
+            MatchKind.Current when books.Count > 1 => Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
+            MatchKind.Older when books.Count > 1 && OlderBook is not null =>
+                Loc.Format("MatchAndMore", books[0].Title, books.Count - 1),
+            MatchKind.Current or MatchKind.Older when books.Count == 1 => books[0].Title,
+            MatchKind.Older => Loc.Format("MatchMaybe", string.Join(" / ", books.Select(b => b.Title))),
+            _ => File.Name,
+        };
+        Details = Title == File.Name ? _sizeAndDate : $"{File.Name} · {_sizeAndDate}";
+        StatusText = Loc.Get(match.Duplicate ? "MatchDuplicate" : match.Kind switch
+        {
+            MatchKind.Current => "MatchCurrent",
+            MatchKind.Older => "MatchOlder",
+            _ => "MatchUnknown",
+        });
     }
 
     private async Task LoadLargeCoverAsync(string url)

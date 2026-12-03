@@ -20,6 +20,8 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private readonly DispatcherTimer _hideTimer;
     private int _refreshScheduled;
     private TransferJob? _active;
+    /// <summary>The finished job <see cref="Message"/> describes.</summary>
+    private TransferJob? _messageJob;
 
     // Speed sample of the running phase.
     private (TransferJob? Job, TransferState State, long Bytes, DateTime At) _sample;
@@ -87,8 +89,16 @@ public sealed partial class TransferBarViewModel : ObservableObject
     private void DismissMessage()
     {
         Message = null;
+        _messageJob = null;
         IsError = false;
         UndoJob = null;
+    }
+
+    /// <summary>Rebuilds the progress and result texts after a language change; timers and Undo stay as they are.</summary>
+    public void RefreshTexts()
+    {
+        if (_messageJob is { } job && Message is not null) Message = ResultText(job);
+        Refresh();
     }
 
     /// <summary>
@@ -154,15 +164,25 @@ public sealed partial class TransferBarViewModel : ObservableObject
         var seconds = (now - _sample.At).TotalSeconds;
         if (seconds < 1) return;
         var bytesPerSecond = (long)((job.PhaseBytes - _sample.Bytes) / seconds);
-        _speed = $" · {SizeFormat.Rounded(Math.Max(0, bytesPerSecond), CultureInfo.CurrentCulture)}/s";
+        _speed = $" · {SizeFormat.Rounded(Math.Max(0, bytesPerSecond), Loc.Culture)}/s";
         _sample = (job, job.State, job.PhaseBytes, now);
     }
 
     private void ShowResult(TransferJob job)
     {
-        var title = job.Title;
         IsError = job.State == TransferState.Failed;
-        Message = (job.State, job.Kind) switch
+        _messageJob = job;
+        Message = ResultText(job);
+        UndoJob = job.CanUndo ? job : null;
+        _hideTimer.Stop();
+        _hideTimer.Interval = CanUndo ? UndoMessageTime : SuccessMessageTime;
+        if (!IsError) _hideTimer.Start(); // errors stay until dismissed
+    }
+
+    private static string ResultText(TransferJob job)
+    {
+        var title = job.Title;
+        return (job.State, job.Kind) switch
         {
             (TransferState.Done, _) when job.AlreadyPresent => Loc.Format("TransferAlreadyPresent", title),
             (TransferState.Done, TransferKind.Delete) => Loc.Format("TransferDeleted", title),
@@ -174,15 +194,11 @@ public sealed partial class TransferBarViewModel : ObservableObject
             (_, TransferKind.Restore) => Loc.Format("TransferRestoreFailed", title, ErrorText(job)),
             _ => Loc.Format("TransferFailed", title, ErrorText(job)),
         };
-        UndoJob = job.CanUndo ? job : null;
-        _hideTimer.Stop();
-        _hideTimer.Interval = CanUndo ? UndoMessageTime : SuccessMessageTime;
-        if (!IsError) _hideTimer.Start(); // errors stay until dismissed
     }
 
     private static string ErrorText(TransferJob job)
     {
-        var culture = CultureInfo.CurrentCulture;
+        var culture = Loc.Culture;
         return job.Error switch
         {
             TransferError.NoSpaceOnPen when job.Exception is InsufficientSpaceException s =>

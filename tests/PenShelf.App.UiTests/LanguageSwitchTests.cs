@@ -1,0 +1,130 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Platform;
+using Avalonia.VisualTree;
+using PenShelf.App.Localization;
+using PenShelf.App.ViewModels;
+using PenShelf.App.Views;
+using PenShelf.Core.Settings;
+using static PenShelf.App.UiTests.Fakes.TestCatalog;
+using static PenShelf.App.UiTests.MainWindowTests;
+
+namespace PenShelf.App.UiTests;
+
+/// <summary>The language picker in the catalog header: switches the running app at once and remembers the choice.</summary>
+public sealed class LanguageSwitchTests
+{
+    [AvaloniaFact]
+    public async Task Picker_SwitchesTheWholeWindowAtOnce_AndRemembersTheChoice()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Picker_SwitchesTheWholeWindowAtOnce_AndRemembersTheChoice));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+        Assert.Same(Loc.Find("cs"), ui.LanguagePicker.SelectedItem);
+        Assert.False(ui.Single<HeaderPanel>().IsWrapped);
+        ui.Screenshot("czech");
+
+        await ui.SelectLanguageAsync("en-US");
+        await ui.WaitUntil(() => ui.ShowsText("Book catalog"), "English header");
+
+        // Texts from XAML ...
+        Assert.Equal("PenShelf – library for the Albi pen", ui.Window.Title);
+        Assert.Contains(ui.Window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "Refresh");
+        Assert.Equal("Search by title, number or file", ui.SearchBox.PlaceholderText);
+        // ... and the ones the view models compose: statuses, badges, labels and rows. The pen is not read again.
+        var main = ui.Host.MainViewModel;
+        Assert.StartsWith("Books: 4", main.Catalog.StatusText);
+        Assert.StartsWith("Files: 3", main.Pen.StatusText);
+        Assert.Contains(" free of ", main.Pen.CapacityText);
+        Assert.Equal("On pen", ui.CatalogBadge(Doprava));
+        Assert.Equal("Not on pen", ui.CatalogBadge(Atlas));
+        Assert.Contains("On pen 1", ui.Chips<CatalogPanel>());
+        Assert.Contains("Current 1", ui.Chips<PenPanel>());
+        Assert.Equal("Current", ((PenFileViewModel)ui.PenRow("doprava_1001.bnl").DataContext!).StatusText);
+        Assert.Contains("Upload to pen", ((BookItemViewModel)ui.CatalogRow(Atlas).DataContext!).UploadHeader);
+        // At the usual size the header keeps one line in both languages; it wraps only when narrow or zoomed.
+        Assert.False(ui.Single<HeaderPanel>().IsWrapped);
+        ui.Screenshot("english");
+
+        Assert.Equal("en-US", new UserSettingsStore(ui.Paths).Load().Language);
+
+        await ui.SelectLanguageAsync("cs-CZ");
+        await ui.WaitUntil(() => ui.ShowsText("Katalog knížek"), "Czech header");
+        Assert.Equal("V tužce", ui.CatalogBadge(Doprava));
+        Assert.StartsWith("Knížek: 4", main.Catalog.StatusText);
+        Assert.Equal("cs-CZ", new UserSettingsStore(ui.Paths).Load().Language);
+    }
+
+    [AvaloniaFact]
+    public async Task Switching_KeepsTheSearchAndTheTransferResult_WithItsUndo()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Switching_KeepsTheSearchAndTheTransferResult_WithItsUndo));
+        await ui.ConnectAsync(FirstPen(ui));
+        await WaitForMatchedPen(ui, Doprava, "V tužce");
+
+        var file = (PenFileViewModel)ui.PenRow("neznama.bnl").DataContext!;
+        file.DeleteCommand.Execute(null);
+        await ui.WaitUntil(() => ui.Dialog is not null, "confirmation shown");
+        ui.ConfirmDialog(confirm: true);
+        var transfers = ui.Host.MainViewModel.Transfers;
+        await ui.WaitUntil(() => transfers.HasMessage, "result shown");
+        ui.Click(ui.SearchBox);
+        ui.Type("zvero");
+        await ui.WaitUntil(() => ui.CatalogRows().Count == 1, "search applied");
+
+        await ui.SelectLanguageAsync("en-US");
+
+        Assert.StartsWith("Deleted from the pen: ", transfers.Message);
+        Assert.True(transfers.CanUndo);
+        Assert.Equal("zvero", ui.SearchBox.Text);
+        Assert.Single(ui.CatalogRows());
+        Assert.StartsWith("Showing 1 of 4", ui.Host.MainViewModel.Catalog.StatusText);
+    }
+
+    [AvaloniaFact]
+    public async Task Picker_WorksFromTheKeyboard_AndHasAName()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(Picker_WorksFromTheKeyboard_AndHasAName));
+        var picker = ui.LanguagePicker;
+        Assert.Equal("Jazyk aplikace", AutomationProperties.GetName(picker));
+
+        // Shift+Tab from the search box: "?" and then the picker.
+        ui.Click(ui.SearchBox);
+        for (var i = 0; i < 5 && !ReferenceEquals(ui.Focused, picker); i++)
+            ui.PressKey(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+        Assert.Same(picker, ui.Focused);
+
+        ui.PressKey(Key.Down, PhysicalKey.ArrowDown, RawInputModifiers.Alt);
+        await ui.WaitUntil(() => picker.IsDropDownOpen, "picker open");
+        ui.PressKey(Key.Down, PhysicalKey.ArrowDown);
+        ui.PressKey(Key.Enter, PhysicalKey.Enter);
+
+        await ui.WaitUntil(() => Loc.Current.CultureName == "en-US", "English chosen");
+        Assert.Equal("App language", AutomationProperties.GetName(picker));
+        Assert.Same(picker, ui.Focused);
+    }
+
+    [AvaloniaFact]
+    public async Task EveryLanguage_ShowsItsFlagAndItsOwnName()
+    {
+        await using var ui = await UiSession.StartAsync(nameof(EveryLanguage_ShowsItsFlagAndItsOwnName));
+        var picker = ui.LanguagePicker;
+        ui.Click(picker);
+        await ui.WaitUntil(() => picker.IsDropDownOpen, "picker open");
+        ui.Screenshot("open");
+
+        var items = ui.Visible<ComboBoxItem>().Where(i => i.DataContext is UiLanguage).ToList();
+        Assert.Equal(Loc.Languages.Count, items.Count);
+        foreach (var item in items)
+        {
+            var language = (UiLanguage)item.DataContext!;
+            Assert.True(AssetLoader.Exists(language.FlagUri), $"Missing flag {language.FlagUri}");
+            Assert.NotNull(item.GetVisualDescendants().OfType<Image>().Single().Source);
+            Assert.Contains(item.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == language.NativeName);
+            // The narrator reads the language's name, not the decorative flag.
+            Assert.Equal(language.NativeName, AutomationProperties.GetName(item));
+        }
+    }
+}

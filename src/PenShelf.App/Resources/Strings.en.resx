@@ -124,4 +124,5 @@
   <data name="A11yRestoreBackup" xml:space="preserve"><value>Restore to pen: {0}</value></data>
   <data name="A11yReportText" xml:space="preserve"><value>Report text</value></data>
   <data name="A11yDeleteBackup" xml:space="preserve"><value>Delete backup: {0}</value></data>
+  <data name="A11yLanguage" xml:space="preserve"><value>App language</value></data>
 </root>

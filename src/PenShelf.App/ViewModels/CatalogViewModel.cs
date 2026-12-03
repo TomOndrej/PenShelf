@@ -43,6 +43,9 @@ public sealed partial class CatalogViewModel : ObservableObject
     /// <summary>The "?" button in the panel header; the main window owns the report and sets it once.</summary>
     public ICommand? ReportProblemCommand { get; set; }
 
+    /// <summary>The language picker in the panel header; the main window owns it and sets it once.</summary>
+    public LanguageViewModel? Language { get; set; }
+
     [ObservableProperty]
     public partial bool HasChips { get; private set; }
 
@@ -154,6 +157,16 @@ public sealed partial class CatalogViewModel : ObservableObject
         HasChips = hasLabels;
         OnPropertyChanged(nameof(HasNoResults));
         UpdateStatus();
+    }
+
+    /// <summary>Rebuilds the composed texts after a language change.</summary>
+    public void RefreshTexts()
+    {
+        foreach (var row in _all) row.RefreshTexts();
+        Chips.RefreshTexts();
+        if (ErrorText is not null) ErrorText = Loc.Get("ErrorNoCatalog");
+        else if (_catalog is null) StatusText = Loc.Get("StatusLoading");
+        else UpdateStatus();
     }
 
     private void UpdateStatus()

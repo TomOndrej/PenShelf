@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using PenShelf.App.Localization;
 
 namespace PenShelf.App.Diagnostics;
 
@@ -17,7 +18,7 @@ public static class SystemInfo
         ("PenShelf", AppVersion),
         ("OS", $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})"),
         ("Runtime", RuntimeInformation.FrameworkDescription),
-        ("UI", CultureInfo.CurrentUICulture.Name),
+        ("UI", Loc.Culture.Name),
     ];
 
     public static string OneLine() => string.Join(", ", Items().Select(i => $"{i.Name} {i.Value}"));
