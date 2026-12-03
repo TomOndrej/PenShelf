@@ -32,6 +32,7 @@ dotnet run --project src/PenShelf.App -- --lang en
 - `UiSession.Screenshot()` writes PNGs to `bin/<cfg>/net11.0/screenshots/`. Look at them after layout changes. CI uploads them when a test fails.
 - Tests run serially (`DisableTestParallelization`), because `Loc` culture is process-global.
 - Every UI change gets UI tests for the XAML wiring and main scenarios. Pure logic gets unit tests for the edge cases.
+- Accessibility (WCAG 2.2 AA) is guarded by `AccessibilityTests`, `KeyboardTests`, `KeyboardOnlyTests` (the main scenario without a mouse), `ContrastTests` and `StatusAndScaleTests`. The rules for new controls and the manual release check are in `docs/accessibility.md`; keep its shortcut table up to date.
 
 ## Architecture
 

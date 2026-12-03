@@ -40,6 +40,10 @@ The catalog, covers, downloaded books and backups are kept in the per-user data 
 
 The app writes a log to `%LOCALAPPDATA%\PenShelf\logs` (daily files, kept for a week; `--verbose` adds debug messages). Nothing is sent anywhere. The **?** button next to the catalog header, or the window shown after an unexpected error, lets you copy a problem report (app version, system, the error and the end of the log, with your profile folder hidden) and open a pre-filled [GitHub issue](https://github.com/TomOndrej/PenShelf/issues/new). Crash reports are also saved as `crash-*.txt` in the same folder.
 
+## Accessibility
+
+PenShelf works with the keyboard alone, with Narrator, in high contrast and zoomed up to 200 % (target: WCAG 2.2 AA / EN 301 549). Keyboard shortcuts, known limitations and the rules for contributors are in [docs/accessibility.md](docs/accessibility.md).
+
 ## License
 
 [MIT](LICENSE)
