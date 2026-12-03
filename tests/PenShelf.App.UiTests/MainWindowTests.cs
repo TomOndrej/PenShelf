@@ -13,7 +13,7 @@ namespace PenShelf.App.UiTests;
 /// <summary>Click tests of the main window: catalog on the left, pen on the right, uploads at the bottom.</summary>
 public sealed class MainWindowTests
 {
-    private const string NotOnPen = "Není v tužce";
+    internal const string NotOnPen = "Není v tužce";
     private const string OnPen = "V tužce";
     private const string OlderOnPen = "Starší v tužce";
 
