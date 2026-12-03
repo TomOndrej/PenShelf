@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -15,6 +17,8 @@ namespace PenShelf.App.Views;
 /// the row the user is on.</item>
 /// <item>When the focus is lost with the list (the pen list hides while it reloads, e.g. after deleting the focused
 /// row), it comes back to the row now at the same position once the list is shown again.</item>
+/// <item>A row reached with the keyboard whose title is cut short ("…") shows its tooltip with the full text,
+/// which the mouse gets on hover; Esc or leaving the row hides it (WCAG 1.4.13).</item>
 /// </list>
 /// </summary>
 public static class ListKeyboard
@@ -26,6 +30,10 @@ public static class ListKeyboard
     private static readonly AttachedProperty<int?> PendingIndexProperty =
         AvaloniaProperty.RegisterAttached<ListBox, int?>("PendingIndex", typeof(ListKeyboard));
 
+    /// <summary>The row part whose tooltip is open because of the keyboard.</summary>
+    private static readonly AttachedProperty<Control?> OpenTipProperty =
+        AvaloniaProperty.RegisterAttached<ListBox, Control?>("OpenTip", typeof(ListKeyboard));
+
     static ListKeyboard() =>
         IsEnabledProperty.Changed.AddClassHandler<ListBox>((list, e) =>
         {
@@ -33,6 +41,8 @@ public static class ListKeyboard
             {
                 list.ContextRequested += OnContextRequested;
                 list.KeyDown += OnKeyDown;
+                // Also when handled: Avalonia's tooltip service marks Esc handled before any element sees it.
+                list.AddHandler(InputElement.KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
                 list.GotFocus += OnGotFocus;
                 list.PropertyChanged += OnListPropertyChanged;
             }
@@ -40,6 +50,7 @@ public static class ListKeyboard
             {
                 list.ContextRequested -= OnContextRequested;
                 list.KeyDown -= OnKeyDown;
+                list.RemoveHandler(InputElement.KeyDownEvent, OnPreviewKeyDown);
                 list.GotFocus -= OnGotFocus;
                 list.PropertyChanged -= OnListPropertyChanged;
             }
@@ -54,6 +65,17 @@ public static class ListKeyboard
         if (!e.Handled && e.Source is ListBoxItem row) e.Handled = OpenMenu(row);
     }
 
+    /// <summary>Esc hides an open full-title tooltip before the list or the window (closing a dialog) see it.</summary>
+    private static void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && sender is ListBox list
+            && list.GetValue(OpenTipProperty) is not null)
+        {
+            CloseTip(list);
+            e.Handled = true;
+        }
+    }
+
     private static void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (!e.Handled && e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift && e.Source is ListBoxItem row)
@@ -62,10 +84,40 @@ public static class ListKeyboard
 
     private static void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
-        if (sender is ListBox list && e.Source is Visual source && source is not ListBoxItem
-            && source.FindAncestorOfType<ListBoxItem>() is { } row && list.IndexFromContainer(row) is var index and >= 0)
+        if (sender is not ListBox list) return;
+        CloseTip(list);
+        if (e.Source is ListBoxItem focusedRow)
+        {
+            if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional) OpenTip(list, focusedRow);
+            return;
+        }
+
+        if (e.Source is Visual source && source.FindAncestorOfType<ListBoxItem>() is { } row
+            && list.IndexFromContainer(row) is var index and >= 0)
             list.SelectedIndex = index;
     }
+
+    /// <summary>Opens the tooltip of the row part that holds a trimmed text, if any.</summary>
+    private static void OpenTip(ListBox list, ListBoxItem row)
+    {
+        var trimmed = row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(IsTrimmed);
+        var owner = trimmed?.GetVisualAncestors().OfType<Control>()
+            .TakeWhile(c => c != row).FirstOrDefault(c => ToolTip.GetTip(c) is not null);
+        if (owner is null) return;
+        ToolTip.SetIsOpen(owner, true);
+        list.SetValue(OpenTipProperty, owner);
+    }
+
+    private static void CloseTip(ListBox list)
+    {
+        if (list.GetValue(OpenTipProperty) is not { } owner) return;
+        ToolTip.SetIsOpen(owner, false);
+        list.ClearValue(OpenTipProperty);
+    }
+
+    private static bool IsTrimmed(TextBlock text) =>
+        text.TextTrimming != TextTrimming.None && text.IsEffectivelyVisible
+        && text.TextLayout.TextLines.Any(l => l.HasCollapsed);
 
     private static bool OpenMenu(ListBoxItem row)
     {
@@ -80,6 +132,7 @@ public static class ListKeyboard
         if (sender is not ListBox list) return;
         if (e.Property == InputElement.IsKeyboardFocusWithinProperty && e.NewValue is false)
         {
+            CloseTip(list);
             // Only when the focus went nowhere: moving it elsewhere on purpose must not pull it back later.
             var index = Math.Max(list.SelectedIndex, 0);
             Dispatcher.UIThread.Post(() =>

@@ -24,9 +24,10 @@
                    Minimum="0" Maximum="100" Height="4" IsVisible="{Binding HasActive}"
                    AutomationProperties.Name="{loc:Tr A11yTransferProgress}" />
 
-      <!-- Result of the last upload; errors stay until dismissed -->
+      <!-- Result of the last upload; errors stay until dismissed. The narrator reads it without moving the focus
+           (WCAG 4.1.3): politely, errors at once (TextBlock.error). The progress line is not announced. -->
       <Grid ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding HasMessage}">
-        <TextBlock Text="{Binding Message}" Classes.error="{Binding IsError}"
+        <TextBlock Text="{Binding Message}" Classes="live" Classes.error="{Binding IsError}"
                    TextWrapping="Wrap" VerticalAlignment="Center" />
         <Button Grid.Column="1" Content="{loc:Tr UndoButton}" Command="{Binding UndoCommand}"
                 IsVisible="{Binding CanUndo}" Margin="8,0,0,0" />
