@@ -1,5 +1,12 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Minimum target size (WCAG 2.5.8). A floor, not a padding, because the line height depends on the
+       platform font. -->
+  <Style Selector="Button, ToggleButton">
+    <Setter Property="MinWidth" Value="24" />
+    <Setter Property="MinHeight" Value="24" />
+  </Style>
+
   <!-- State badge shared by both panels; the fill and text colors come from Styles/Palette.axaml. -->
   <Style Selector="Border.badge">
     <Setter Property="CornerRadius" Value="4" />
@@ -18,10 +25,8 @@
   <Style Selector="ToggleButton.chip">
     <Setter Property="Margin" Value="0,0,6,6" />
     <!-- The outer 2px border is the keyboard focus ring, so the chip does not change size when focused. -->
-    <!-- At least 24px high, the minimum target size (WCAG 2.5.8). MinHeight, because the line height
-         depends on the platform font. -->
+    <!-- The 24px floor for buttons above keeps it a large enough target; the text stays centered in it. -->
     <Setter Property="Padding" Value="6,1" />
-    <Setter Property="MinHeight" Value="24" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="BorderThickness" Value="2" />
     <Setter Property="BorderBrush" Value="Transparent" />
