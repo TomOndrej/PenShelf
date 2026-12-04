@@ -25,7 +25,7 @@ public sealed class CatalogClient(HttpClient http, AppPaths paths, Uri catalogUr
     private readonly ILogger _log = logger ?? NullLogger.Instance;
 
     public static readonly Uri DefaultUrl =
-        new("https://raw.githubusercontent.com/TomOndrej/albi-katalog/main/catalog.json");
+        new("https://raw.githubusercontent.com/TomOndrej/albi-katalog/main/catalogs/cz.json");
 
     /// <summary>Catalog URL, overridable with the PENSHELF_CATALOG_URL environment variable.</summary>
     public static Uri ResolveUrl() =>
